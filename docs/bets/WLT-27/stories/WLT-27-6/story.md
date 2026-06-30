@@ -10,6 +10,8 @@ design_link: n/a — no new UI surface; this story finalizes the Apple Card pres
 area_tags: [transactions, csv-import, backend, testing]
 dependencies:
   - WLT-27-4
+jira_key: KAN-6
+jira_url: https://vc1023.atlassian.net/browse/KAN-6
 ---
 
 # Apple Card CSV Preset + End-to-End Integration Test

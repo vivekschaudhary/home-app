@@ -10,6 +10,8 @@ design_link: n/a — step-by-step wizard layout specified in architecture.md; no
 area_tags: [transactions, csv-import, frontend]
 dependencies:
   - WLT-27-3
+jira_key: KAN-4
+jira_url: https://vc1023.atlassian.net/browse/KAN-4
 ---
 
 # CSV Import Wizard UI (Column Mapping + Preview)

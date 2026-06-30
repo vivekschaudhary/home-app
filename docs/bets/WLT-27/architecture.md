@@ -7,6 +7,8 @@ authors: [Architect, Enterprise/Solution Architect]
 area_tags: [accounts, transactions, csv-import, multi-currency, backend, frontend]
 approved: 2026-06-29
 source_run: create-bet-architecture--WLT-27--20260628T220955
+confluence_page_id: 720914
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/720914/Technical+Design+Manual+Account+Entry+CSV+Import+Multi-Region+Account+Isolation
 ---
 
 # Technical Design: Manual Account Entry + CSV Import + Multi-Region Account Isolation

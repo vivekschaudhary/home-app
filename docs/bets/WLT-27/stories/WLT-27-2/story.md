@@ -10,6 +10,8 @@ design_link: n/a — form layout specified in architecture.md; no Figma required
 area_tags: [accounts, backend, frontend, multi-currency]
 dependencies:
   - WLT-27-1
+jira_key: KAN-2
+jira_url: https://vc1023.atlassian.net/browse/KAN-2
 ---
 
 # Manual Account Entry API + UI

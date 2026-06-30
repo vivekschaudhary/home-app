@@ -10,6 +10,8 @@ design_link: n/a — no UI surface; this story is the API and pipeline layer onl
 area_tags: [transactions, csv-import, backend]
 dependencies:
   - WLT-27-2
+jira_key: KAN-3
+jira_url: https://vc1023.atlassian.net/browse/KAN-3
 ---
 
 # CSV Import API (Ingest Pipeline Extension)

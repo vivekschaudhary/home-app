@@ -23,6 +23,8 @@ sources:
   - https://emma-app.com/ (Emma app — UK multi-currency open banking)
   - https://spendee.com/blog/multi-currency-wallet (Spendee multi-currency feature)
   - https://www.ncua.gov/analysis/cuso-research-trends-statistics/quarterly-data-summary-reports (NCUA Q4 2023 — credit union count)
+confluence_page_id: 753665
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/753665/Research+Manual+Account+Entry+Multi-Currency+Multi-Region+Accounts+WLT-27
 ---
 
 # Research: Manual Account Entry + Multi-Currency + Multi-Region Accounts (WLT-27)

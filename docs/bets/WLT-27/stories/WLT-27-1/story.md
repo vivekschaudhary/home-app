@@ -9,6 +9,8 @@ author: PM
 design_link: n/a — no UI surface
 area_tags: [transactions, multi-currency, backend, spending-intelligence]
 dependencies: []
+jira_key: KAN-1
+jira_url: https://vc1023.atlassian.net/browse/KAN-1
 ---
 
 # Currency-Awareness Fix (SpendingTxn.currency)

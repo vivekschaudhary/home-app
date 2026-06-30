@@ -10,6 +10,8 @@ design_link: n/a — switcher layout specified in architecture.md; no Figma for 
 area_tags: [accounts, multi-currency, frontend, backend]
 dependencies:
   - WLT-27-1
+jira_key: KAN-5
+jira_url: https://vc1023.atlassian.net/browse/KAN-5
 ---
 
 # Region Switcher UI (Per-Currency Spending Surfaces)
