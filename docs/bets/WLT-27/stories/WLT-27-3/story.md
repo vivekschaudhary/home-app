@@ -2,7 +2,7 @@
 id: WLT-27-3
 bet: WLT-27
 type: story
-status: in_review
+status: merged
 priority: P1
 created: 2026-06-28
 author: PM
