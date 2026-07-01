@@ -1,7 +1,7 @@
 ---
 id: WLT-24
 type: feature
-status: approved
+status: shipped
 priority: P2
 parent: FOUNDATION-PRODUCT
 portfolio_stub: false

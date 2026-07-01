@@ -1,7 +1,7 @@
 ---
 id: WLT-1
 type: feature
-status: approved
+status: shipped
 approved_date: 2026-06-05
 priority: P1
 parent: FOUNDATION-PRODUCT

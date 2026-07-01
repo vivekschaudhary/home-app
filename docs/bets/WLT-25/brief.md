@@ -1,7 +1,7 @@
 ---
 id: WLT-25
 type: feature
-status: approved
+status: shipped
 priority: P2
 parent: WLT-24 # the sibling transaction-overlay; shares the transaction_flags substrate
 portfolio_stub: false
