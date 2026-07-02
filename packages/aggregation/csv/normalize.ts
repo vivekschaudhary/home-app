@@ -32,7 +32,7 @@ export function resolveDirection(
   const rawAmt = rawRow[mapping.amount] ?? "";
   const parsed = parseFloat(rawAmt.replace(/[$,]/g, ""));
   if (isNaN(parsed)) return { amount: "0", direction: "debit", error: true };
-  if (preset?.columnMap.directionFromSign) {
+  if (preset?.amountSigned) {
     return {
       amount: String(Math.abs(parsed)),
       direction: parsed < 0 ? "debit" : "credit",

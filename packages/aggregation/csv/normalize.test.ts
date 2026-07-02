@@ -4,6 +4,7 @@
 // or blank.
 
 import { describe, expect, it } from "vitest";
+import type { CsvPreset } from "./apple-card";
 import type { ColumnMapping } from "./normalize";
 import { resolveDirection } from "./normalize";
 
@@ -101,12 +102,12 @@ describe("resolveDirection — single signed-amount column", () => {
     expect(result).toEqual({ amount: "0", direction: "debit", error: true });
   });
 
-  it("applies directionFromSign preset: negative = debit, positive = credit", () => {
-    const preset = {
-      id: "test",
+  it("applies amountSigned preset: negative = debit, positive = credit", () => {
+    const preset: CsvPreset = {
       name: "Test",
-      headerSignature: [],
-      columnMap: { date: "Date", description: "Desc", amount: "Amount", directionFromSign: true as const },
+      headers: [],
+      mapping: { date: "Date", description: "Desc", amount: "Amount", direction: "", category: "" },
+      amountSigned: true,
     };
     expect(resolveDirection({ Amount: "-25.00" }, SINGLE_MAPPING, preset)).toEqual({
       amount: "25",
