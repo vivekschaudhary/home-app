@@ -39,3 +39,33 @@ Append-only. Per `[fractal-retro]` (canon v0.3.17): log recurring patterns, HITL
 **Mirror:** no MCP Jira/Linear connector configured — skip logged as DRI Decision below.
 
 **DRI Decision:** [2026-06-28] [PM] Mirror to Jira/Linear skipped — no MCP connector configured in compass/config.yaml. Stories live in `docs/bets/WLT-27/stories/`. Area: process.
+
+---
+
+## 2026-06-29 — WLT-27-5 arbitrate-dispute: currency filter BLOCKER
+
+**Branch:** `feat/WLT-27-5-work`  
+**Parties:** Reviewer (raised BLOCKER) vs. Engineer (implemented fix)
+
+### Dispute summary
+
+Reviewer raised a BLOCKER against `/api/budget/transactions`: the category drill-down was not filtering transactions to the active currency, so a multi-currency user viewing EUR would see a EUR-filtered budget summary row but a drill-down total summing all currencies — breaking the "honesty contract" established in WLT-22-1 (drill total must reconcile to the budget row).
+
+### Arbitration verdict: **Reviewer correct. BLOCKER resolved at `dfb2f61`.**
+
+**Evidence reviewed:**
+
+| Layer | File | Finding |
+|---|---|---|
+| DB query | `app/lib/budget.ts:282` | `.eq("currency", currency)` — correct; scopes the debit fetch to the active region |
+| Route handler | `app/api/budget/transactions/route.ts:27-30` | Reads `?currency=` param, validates ISO_4217_RE, defaults "USD", passes to `readCategoryTransactions` |
+| Client call | `app/lib/budget-client.ts:82-84` | Appends `&currency=<code>` when non-USD; omits for USD (matches route handler's default) |
+| Component wiring | `app/(app)/budget/BudgetClient.tsx:211,217` | `fetchCategoryTransactions(category, view.asOfMonth, currency)` — `currency` in `useCallback` dependency array |
+
+The fix at commit `dfb2f61` correctly closes the gap across all four layers. The reviewer's concern was a real data-integrity defect (not a style or preference issue): a non-USD user would have seen a drill total that disagreed with the budget row, silently, with no error. **The BLOCKER was legitimate.** The engineer's fix is complete and correct.
+
+**Decision:** BLOCKER cleared against `dfb2f61`. Reviewer should re-approve at this SHA per `[re-verify-after-blocker-fix-commit]` — a generic "approved" does not clear this; the clear must reference the current HEAD.
+
+**No further engineering changes required.**
+
+**DRI Decision:** [2026-06-29] [PM] Arbitrated BLOCKER on WLT-27-5 drill-down currency filter. Reviewer correct; fix at `dfb2f61` is complete. Cleared against that SHA. Area: product-integrity.

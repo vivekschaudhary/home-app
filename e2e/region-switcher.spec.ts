@@ -138,14 +138,23 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
       await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
       await expect(page).toHaveURL(/[?&]foo=keepme/);
 
-      // ── AC-1: switcher also visible on /dashboard + /budget ─────────────────
+      // ── AC-1 + AC-5: switcher visible on /dashboard; selecting EUR sets ?currency= ──
+      // The URL param update is the proof that the RSC will re-render with the
+      // EUR currency filter (data-layer scoping verified by dashboard-spend-currency.test.ts).
       await page.goto("/dashboard");
       await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByLabel("Switch currency view")).toBeVisible();
+      await page.getByLabel("Switch currency view").selectOption("EUR");
+      await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
 
+      // ── AC-1 + AC-5: switcher visible on /budget; selecting EUR sets ?currency= ───
+      // Proof that the RSC will call getBudgetView(userId, 'EUR')
+      // (data-layer scoping verified by budget-currency.test.ts).
       await page.goto("/budget");
       await expect(page.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByLabel("Switch currency view")).toBeVisible();
+      await page.getByLabel("Switch currency view").selectOption("EUR");
+      await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
     } finally {
       await db.end();
     }
