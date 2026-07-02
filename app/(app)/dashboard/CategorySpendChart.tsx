@@ -114,7 +114,11 @@ export function CategorySpendChart({ data }: { data: CategorySpendChartData }) {
                 rx={1.5}
                 className="fill-gray-800"
               >
-                <title>{`${bar.label}: ${money(bar.currentMonth)}${bar.average != null ? ` (avg ${money(bar.average)})` : ""}`}</title>
+                <title>
+                  {bar.average != null
+                    ? fill(C.barTooltipWithAvg, { label: bar.label, amount: money(bar.currentMonth), avg: money(bar.average) })
+                    : fill(C.barTooltip, { label: bar.label, amount: money(bar.currentMonth) })}
+                </title>
               </rect>
 
               {/* per-bar dashed average reference line */}

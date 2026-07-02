@@ -656,6 +656,8 @@ export const COPY = {
     anomalyInvestigate: "See transactions",
     anomalyEmptyNoHistory: "We'll surface anomalies as you build history.",
     anomalyEmptyNoAnomalies: "Nothing unusual this month.",
+    barTooltip: "{label}: {amount}",
+    barTooltipWithAvg: "{label}: {amount} (avg {avg})",
   },
   // WLT-23-1 — the Transactions ledger. docs/bets/WLT-23/stories/WLT-23-1/copy.md verbatim.
   transactions: {
@@ -712,6 +714,7 @@ export const COPY = {
   },
   // WLT-27-4 — CSV Import Wizard. Strings derived from story ACs (no separate copy.md for MVP).
   csvWizard: {
+    optionalSuffix: "(optional)",
     step1Title: "Upload your CSV",
     step2Title: "Map columns",
     step3Title: "Preview",

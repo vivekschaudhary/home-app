@@ -397,6 +397,35 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
     await expect(page.getByText("Upload failed — please try again.")).not.toBeVisible();
   });
 
+  test("step 4 failure: 413 row-limit shows row-limit copy distinct from network/server errors (AC-9)", async ({
+    page,
+  }) => {
+    await page.route("**/api/accounts/e2e-test-account/import", (route) => {
+      route.fulfill({ status: 413, contentType: "application/json", body: '{"error":"row-limit"}' });
+    });
+
+    await page.getByLabel("Select a CSV file").setInputFiles({
+      name: "transactions.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(SIMPLE_CSV),
+    });
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByLabel("Date column").selectOption("Date");
+    await page.getByLabel("Description column").selectOption("Description");
+    await page.getByLabel("Amount column").selectOption("Amount");
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+
+    // Row-limit copy must appear (contains the "10,000 rows" language from errorRowLimit).
+    await expect(
+      page.getByText("This file has more than 10,000 rows."),
+    ).toBeVisible({ timeout: 10_000 });
+    // Discriminated: neither network-error nor server-error copy should appear.
+    await expect(page.getByText("Upload failed — please try again.")).not.toBeVisible();
+    await expect(page.getByText("Something went wrong on our end")).not.toBeVisible();
+  });
+
   test("step 4: slow upload — 'Still uploading…' label appears after 2 s in-flight (AC-13)", async ({
     page,
   }) => {
@@ -484,6 +513,24 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+  });
+
+  test("keyboard: Escape on step 4 navigates back to step 3 (AC-11)", async ({ page }) => {
+    await page.getByLabel("Select a CSV file").setInputFiles({
+      name: "transactions.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(SIMPLE_CSV),
+    });
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByLabel("Date column").selectOption("Date");
+    await page.getByLabel("Description column").selectOption("Description");
+    await page.getByLabel("Amount column").selectOption("Amount");
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
   });
 
   // ── Accessibility ───────────────────────────────────────────────────────────

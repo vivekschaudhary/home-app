@@ -150,14 +150,14 @@ function ColumnSelect({
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {optional ? `${label} (optional)` : label}
+        {optional ? `${label} ${COPY.csvWizard.optionalSuffix}` : label}
       </label>
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="mt-1 block w-full rounded-md border border-gray-300 bg-white py-2 pl-3 pr-8 text-sm focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
-        aria-label={optional ? `${label} (optional)` : label}
+        aria-label={optional ? `${label} ${COPY.csvWizard.optionalSuffix}` : label}
       >
         <option value="">{COPY.csvWizard.unmapped}</option>
         {headers.map((h) => (
