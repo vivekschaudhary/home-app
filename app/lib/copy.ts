@@ -651,6 +651,7 @@ export const COPY = {
     currencyLabel: "Currency",
     currencyLockedHint: "USD only for now",
     submitCta: "Add account",
+    submitCtaLoading: "Adding…",
     cancelCta: "Cancel",
     success: "Account added",
     errorDisabled: "Manual accounts aren't available yet.",
