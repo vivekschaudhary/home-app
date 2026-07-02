@@ -104,6 +104,7 @@ describe("resolveDirection — single signed-amount column", () => {
 
   it("applies amountSigned preset: negative = debit, positive = credit", () => {
     const preset: CsvPreset = {
+      id: "test",
       name: "Test",
       headers: [],
       mapping: { date: "Date", description: "Desc", amount: "Amount", direction: "", category: "" },

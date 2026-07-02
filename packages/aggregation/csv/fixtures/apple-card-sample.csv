@@ -1,0 +1,13 @@
+Transaction Date,Clearing Date,Description,Merchant,Category,Type,Amount (USD)
+06/01/2026,06/03/2026,SAMPLE COFFEE SHOP,Sample Coffee Shop,Food and Drink,Purchase,-4.50
+06/02/2026,06/04/2026,SAMPLE GROCERY STORE,Sample Grocery Store,Groceries,Purchase,-62.35
+06/03/2026,06/05/2026,REFUND FROM SAMPLE SHOP,Sample Shop,Shopping,Refund,15.00
+06/05/2026,06/07/2026,SAMPLE GAS STATION,Sample Gas Station,Gas,Purchase,-45.00
+06/07/2026,06/09/2026,CAFÉ MONTMARTRE,Café Montmartre,Food and Drink,Purchase,-18.75
+06/10/2026,06/12/2026,SAMPLE STREAMING,Sample Streaming,Entertainment,Purchase,-14.99
+06/12/2026,06/14/2026,SAMPLE PHARMACY,Sample Pharmacy,Health,Purchase,-23.45
+06/15/2026,06/17/2026,CREDIT ADJUSTMENT,,Adjustments/Returns,Adjustment,8.00
+06/18/2026,06/20/2026,SAMPLE BOOKSTORE,Sample Bookstore,Shopping,Purchase,-29.99
+06/20/2026,06/22/2026,SAMPLE RESTAURANT,Sample Restaurant,Food and Drink,Purchase,-55.20
+06/22/2026,06/24/2026,SAMPLE GYM,Sample Gym,Fitness,Purchase,-40.00
+06/25/2026,06/27/2026,PARTIAL REFUND,Sample Electronics,Shopping,Refund,12.50
