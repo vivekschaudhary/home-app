@@ -288,7 +288,7 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
   test("step 4 happy path: import succeeds → summary banner → Done dismisses wizard (AC-8)", async ({
     page,
   }) => {
-    // Mock the import route (WLT-27-5 ships the real handler).
+    // Mock the import route — real handler shipped in WLT-27-3 (PR #128).
     await page.route("**/api/accounts/e2e-test-account/import", (route) => {
       route.fulfill({
         status: 200,

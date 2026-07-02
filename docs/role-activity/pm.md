@@ -39,3 +39,25 @@ Append-only. Per `[fractal-retro]` (canon v0.3.17): log recurring patterns, HITL
 **Mirror:** no MCP Jira/Linear connector configured — skip logged as DRI Decision below.
 
 **DRI Decision:** [2026-06-28] [PM] Mirror to Jira/Linear skipped — no MCP connector configured in compass/config.yaml. Stories live in `docs/bets/WLT-27/stories/`. Area: process.
+
+---
+
+## 2026-06-29 — WLT-27-4 arbitrate-dispute (build step 5)
+
+**Story:** WLT-27-4 — CSV Import Wizard UI
+**Parties:** Engineer (respond-to-review, step 4) vs Reviewer (review-pr, step 3)
+
+**Dispute:** Reviewer flagged that `POST /api/accounts/[id]/import` is absent from this PR. Engineer asserted it shipped in WLT-27-3 (PR #128).
+
+**Finding 1 — Scope restructuring: Engineer prevails.**
+The engineer reorganised story boundaries: WLT-27-3 = CSV backend (what PM originally labelled WLT-27-4), WLT-27-4 = wizard UI (what PM originally labelled WLT-27-5). The backend deliverable is present on WLT-27-3 (PR #128); no work is missing. This resequencing is within engineering discretion and does not require a story amendment.
+
+**Finding 2 — Merge order: Reviewer's concern is valid.**
+WLT-27-3 (PR #128) must be merged to main before WLT-27-4. Merging WLT-27-4 first would ship a wizard whose "Import" button returns 404 in production. Hard gate imposed.
+
+**Finding 3 — Stale E2E comment: Trivial, fixed.**
+`e2e/csv-import-wizard.spec.ts` line 292 still referenced "WLT-27-5" instead of "WLT-27-3 (PR #128)". Fixed as part of this arbitration.
+
+**DRI Decision:** [2026-06-29] [PM] Merge gate enforced: WLT-27-3 (PR #128) must merge before WLT-27-4. Scope restructuring approved retrospectively. Stale comment fixed. Area: scope / process.
+
+**Recurring pattern note (instance 1 for WLT-27):** Engineer renamed story IDs during implementation (WLT-27-3 absorbed WLT-27-4's backend scope; WLT-27-4 absorbed WLT-27-5's UI scope). This creates a tracking gap when the delivery-manager looks for story files at the PM-plan paths. Recommend: when story scopes shift during implementation, engineer should update the story file header (or create a redirect stub) rather than silently renumbering. Log for retro.

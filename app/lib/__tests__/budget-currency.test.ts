@@ -14,6 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Fixtures: a mix of USD and EUR transaction rows
 // --------------------------------------------------------------------------
 
+// Time is frozen to FIXED_NOW in beforeEach so that getBudgetView's "this month"
+// window always aligns with the fixture dates regardless of wall-clock date.
+// FIXED_NOW = 2026-06-15 (midmonth) — all fixture dates land in "2026-06".
+const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
+
 const ALL_ROWS = [
   { dedup_key: "k1", direction: "debit", category: "FOOD_AND_DRINK", amount: "100", occurred_on: "2026-06-03", currency: "USD" },
   { dedup_key: "k2", direction: "debit", category: "TRAVEL", amount: "200", occurred_on: "2026-06-05", currency: "EUR" },
@@ -67,11 +72,13 @@ vi.mock("@vc1023/passkey-2fa", () => ({
 }));
 
 beforeEach(() => {
+  vi.useFakeTimers({ now: FIXED_NOW });
   queryMock = buildQueryMock();
   vi.clearAllMocks();
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
