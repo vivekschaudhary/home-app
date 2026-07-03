@@ -16,6 +16,7 @@ vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
     set: setSpy,
     get: vi.fn(() => undefined),
+    getAll: vi.fn(() => []),
     delete: vi.fn(),
   })),
 }));
@@ -30,14 +31,18 @@ vi.mock("./config", () => ({
   mfaSecret: () => "test-secret",
 }));
 
-// currentSessionId() reads the supabase session; a null sid is fine for this test.
+// currentSessionId() now reads the session cookie directly (no getSession() call).
+// supabase mock kept for getSessionUser() which is exercised by other guard paths.
 vi.mock("./supabase", () => ({
   createServerSupabase: async () => ({
     auth: {
-      getSession: async () => ({ data: { session: null } }),
       getUser: async () => ({ data: { user: null } }),
     },
   }),
+}));
+
+vi.mock("./env", () => ({
+  SUPABASE_URL: () => "https://abc123test.supabase.co",
 }));
 
 import { aal2TtlSeconds } from "./aal2";
