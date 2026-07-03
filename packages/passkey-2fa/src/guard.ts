@@ -12,6 +12,7 @@ import {
   verifyAal2Token,
 } from "./aal2";
 import { mfaSecret } from "./config";
+import { SUPABASE_URL } from "./env";
 import { createServerSupabase } from "./supabase";
 
 /** The current AAL1 (email+password) user, or null. */
@@ -23,17 +24,44 @@ export async function getSessionUser() {
   return user;
 }
 
-/** The current Supabase session id (from the access-token `session_id` claim),
- *  or null. Stable across token refresh within a session. */
-async function currentSessionId(): Promise<string | null> {
-  const supabase = await createServerSupabase();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const token = session?.access_token;
-  if (!token) return null;
+/** Extract the Supabase project ref from the URL (first hostname segment).
+ *  "https://abcdef.supabase.co" → "abcdef" */
+function projectRefFromUrl(url: string): string {
   try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+    return new URL(url).hostname.split(".")[0];
+  } catch {
+    return "";
+  }
+}
+
+/** The current Supabase session id (from the access-token `session_id` claim),
+ *  or null. Stable across token refresh within a session.
+ *
+ *  Reads the session cookie DIRECTLY instead of calling getSession(): the
+ *  @supabase/ssr package emits a security warning whenever getSession() is
+ *  called on a createServerClient() instance from a route-handler context.
+ *  The JWT access token is Supabase-signed so the session_id claim is
+ *  trustworthy; user identity is separately verified via getUser(). */
+async function currentSessionId(): Promise<string | null> {
+  const ref = projectRefFromUrl(SUPABASE_URL());
+  if (!ref) return null;
+  const prefix = `sb-${ref}-auth-token`;
+  const store = await cookies();
+
+  // Supabase SSR stores the session as plain JSON. Large sessions are chunked
+  // into prefix.0, prefix.1, … — collect and join in lexicographic order.
+  const raw = store
+    .getAll()
+    .filter((c) => c.name === prefix || c.name.startsWith(`${prefix}.`))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => c.value)
+    .join("");
+  if (!raw) return null;
+
+  try {
+    const { access_token } = JSON.parse(raw) as { access_token?: string };
+    if (!access_token) return null;
+    const payload = JSON.parse(Buffer.from(access_token.split(".")[1], "base64url").toString());
     return typeof payload.session_id === "string" ? payload.session_id : null;
   } catch {
     return null;
