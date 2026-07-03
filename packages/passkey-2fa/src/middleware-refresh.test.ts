@@ -89,6 +89,11 @@ vi.mock("./config", () => ({ mfaSecret: () => "test-secret" }));
 // refresh-token-rotation trigger. The fix must keep this at exactly one.
 let getUserCalls = 0;
 let getSessionCalls = 0;
+// Tracks property accesses on session.user returned by getSession(). The middleware
+// must NOT access any property on session.user — @supabase/auth-js wraps it in an
+// insecureUserWarningProxy on the server that emits console.warn on every string
+// property read. The fix must keep this at zero.
+let sessionUserPropAccesses = 0;
 // Toggle whether the mocked client has an authenticated session (drives the
 // unauthenticated-redirect gate test).
 let signedIn = true;
@@ -113,10 +118,21 @@ vi.mock("@supabase/ssr", () => ({
       },
       async getSession() {
         getSessionCalls += 1;
+        // Mirror the @supabase/auth-js insecureUserWarningProxy: wrap session.user
+        // in a Proxy that records property accesses so the test can assert zero.
+        const rawUser = signedIn ? USER : null;
+        const trackedUser = rawUser
+          ? new Proxy(rawUser, {
+              get(target, prop, receiver) {
+                if (typeof prop === "string") sessionUserPropAccesses += 1;
+                return Reflect.get(target, prop, receiver);
+              },
+            })
+          : null;
         return {
           data: {
             session: signedIn
-              ? { access_token: accessTokenWithSid(SID), user: USER }
+              ? { access_token: accessTokenWithSid(SID), user: trackedUser }
               : null,
           },
           error: null,
@@ -165,6 +181,7 @@ describe("middleware refresh-token rotation surface (forced-logout regression #3
   beforeEach(() => {
     getUserCalls = 0;
     getSessionCalls = 0;
+    sessionUserPropAccesses = 0;
     redirectCalls.length = 0;
     signedIn = true;
   });
@@ -282,5 +299,23 @@ describe("middleware refresh-token rotation surface (forced-logout regression #3
     expect(redirectCalls).toHaveLength(1);
     expect(redirectCalls[0].pathname).toBe("/sign-in");
     expect(getUserCalls + getSessionCalls).toBe(1);
+  });
+
+  // --- Regression: session.user must NOT be touched after getSession() call. ---
+  // @supabase/auth-js v2.107+ wraps session.user in an insecureUserWarningProxy
+  // on the server that emits console.warn on the FIRST string property read.
+  // The middleware previously accessed user.id (from session.user) to pass to
+  // renewedAal2CookieEdge — this triggers the proxy on every authenticated
+  // request. The fix: derive userId from the JWT access token `sub` claim instead.
+  it("does NOT access any property on session.user — avoids the @supabase/auth-js insecure-user-proxy warning", async () => {
+    const { createPasskeyMiddleware } = await import("./middleware");
+    const mw = createPasskeyMiddleware({ protectedPaths: ["/dashboard"] });
+    const marker = markerAged(SID, AAL2_TTL_SECONDS - 60);
+
+    await mw(makeRequest("/dashboard", { [AAL2_COOKIE]: marker }));
+
+    // Zero string-property accesses on the proxied session.user means the
+    // middleware derived userId from the JWT `sub` claim, not from session.user.
+    expect(sessionUserPropAccesses).toBe(0);
   });
 });

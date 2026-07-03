@@ -45,17 +45,20 @@ export interface PasskeyMiddlewareOptions {
   signInPath?: string;
 }
 
-/** Read the `session_id` claim out of a Supabase access token (JWT) without a
- *  full verify — the token came from the trusted Supabase client. Edge-safe. */
-function sessionIdFromAccessToken(accessToken: string | undefined): string | null {
+/** Decode the `sub` (userId) and `session_id` claims from a Supabase access token
+ *  without a full verify — the token came from the trusted Supabase client.
+ *  Returns null if either claim is missing or the token is malformed.
+ *  Edge-safe (uses atob, no node:crypto). */
+function parseAccessToken(accessToken: string | undefined): { userId: string; sessionId: string } | null {
   if (!accessToken) return null;
   const parts = accessToken.split(".");
   if (parts.length < 2) return null;
   try {
     const pad = parts[1].length % 4 === 0 ? "" : "=".repeat(4 - (parts[1].length % 4));
     const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/") + pad);
-    const payload = JSON.parse(json) as { session_id?: unknown };
-    return typeof payload.session_id === "string" ? payload.session_id : null;
+    const payload = JSON.parse(json) as { sub?: unknown; session_id?: unknown };
+    if (typeof payload.sub !== "string" || typeof payload.session_id !== "string") return null;
+    return { userId: payload.sub, sessionId: payload.session_id };
   } catch {
     return null;
   }
@@ -83,19 +86,24 @@ export function createPasskeyMiddleware(opts: PasskeyMiddlewareOptions) {
 
     // ONE session read per request. getSession() validates the SSR-managed
     // session, refreshes the access token if needed (refreshed cookies flow
-    // through setAll above), and returns BOTH the user (for the coarse gate)
-    // AND the access token (for the AAL2 `sid`). Calling getUser() as well would
-    // be a SECOND refresh-token-rotation trigger — the forced-logout regression
-    // #3. The authoritative AAL1+AAL2 validation runs server-side at the page
-    // (`requireAal2()`), so the coarse user-presence check here is sufficient.
+    // through setAll above), and returns the access token (for the AAL2 `sid`
+    // and the coarse user-presence gate). Calling getUser() as well would be a
+    // SECOND refresh-token-rotation trigger — the forced-logout regression #3.
+    // The authoritative AAL1+AAL2 validation runs server-side at the page
+    // (`requireAal2()`), so the coarse presence check here is sufficient.
+    //
+    // IMPORTANT: do NOT access session.user at all. @supabase/auth-js wraps it
+    // in an insecureUserWarningProxy on the server that emits console.warn on
+    // the first string property read. Both the userId and sessionId we need are
+    // embedded as JWT claims in the access token — derive them from there.
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    const user = session?.user ?? null;
+    const parsed = parseAccessToken(session?.access_token);
 
     const path = req.nextUrl.pathname;
     const isProtected = opts.protectedPaths.some((p) => path === p || path.startsWith(`${p}/`));
-    if (isProtected && !user) {
+    if (isProtected && !session) {
       const url = req.nextUrl.clone();
       url.pathname = signInPath;
       return NextResponse.redirect(url);
@@ -107,15 +115,16 @@ export function createPasskeyMiddleware(opts: PasskeyMiddlewareOptions) {
     // un-renewed but still-valid marker simply renews on a later request, and a
     // genuinely expired one re-challenges). We renew using the REQUEST cookie
     // value the browser sent, not a value we may have just rewritten, and the
-    // `sid` comes from the SAME session read above — no second round-trip.
-    if (user) {
+    // `sid` + `userId` come from the SAME access token as the session — no
+    // second round-trip and no access to the insecure session.user proxy.
+    if (parsed) {
       try {
         const rawAal2 = req.cookies.get(AAL2_COOKIE)?.value;
         if (rawAal2) {
-          const sid = sessionIdFromAccessToken(session?.access_token);
+          const { sessionId: sid, userId } = parsed;
           if (sid) {
             const secure = process.env.NODE_ENV === "production";
-            const renewal = await renewedAal2CookieEdge(rawAal2, user.id, sid, mfaSecret(), secure);
+            const renewal = await renewedAal2CookieEdge(rawAal2, userId, sid, mfaSecret(), secure);
             if (renewal) {
               res.cookies.set(renewal.name, renewal.value, renewal.options);
             }
