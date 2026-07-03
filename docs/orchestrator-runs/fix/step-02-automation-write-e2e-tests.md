@@ -3,19 +3,69 @@ workflow: fix
 step: 2
 agent: automation
 task: write-e2e-tests
-generated: 2026-06-26 14:46
+generated: 2026-07-03
 ---
 
-**TL;DR** — Two files changed; CI status pending (gated spec requires `E2E_PASSKEY=1` + a real Supabase project). No regressions introduced.
+Done.
 
-**Files created/modified:**
-- `e2e/category-spend-chart.spec.ts` (new, 233 lines) — 3 real-path E2E tests gated on `E2E_PASSKEY=1`:
-  1. **Main ([per-surface-vertical-test])** — seeds 1 prior + 1 current month FOOD_AND_DRINK debit → authenticates via passkey → RLS-read renders chart → asserts `line[stroke="#22c55e"]` and `span.border-green-500` are in the DOM (the exact fix from bbee246) → clicks sr-only bar link → verifies navigation to `/transactions?category=FOOD_AND_DRINK&month=YYYY-MM`
-  2. **No-history empty state** — fresh user (0 transactions) → "We'll show your spending trends as you build history." appears, "By category" absent
-  3. **No-spend empty state** — 2 prior-month debits only (bars.length=0, monthsOfHistory≥2) → "No spending this month." appears, "By category" absent
+**TL;DR** — 1 new E2E spec on disk; typecheck clean; tests skip in standard CI (no real Supabase); require `E2E_PASSKEY=1` to run the full ceremony.
 
-- `playwright.config.ts` — added `DASHBOARD_INTELLIGENCE_ENABLED: "true"` to the webServer env (anomaly-panel.spec.ts had a comment noting this was required; both the chart and anomaly panel specs now activate via one flag)
+---
 
-**Pipeline verification:** Typecheck clean (`pnpm tsc --noEmit` — no output = no errors). The gated tests only execute when `E2E_PASSKEY=1 + SUPABASE_DB_URL` are set; they skip cleanly in standard CI.
+## Files created/modified
 
-**Next recommended command:** Add the spec to the PR (`git add e2e/category-spend-chart.spec.ts playwright.config.ts`) and push to branch `fix/dashboard---spending-month---chart` for review alongside #122.
+| File | Change |
+|---|---|
+| `e2e/passkey-login-regression.spec.ts` | New — 2 gated E2E tests covering both AC items |
+
+---
+
+## Tests written
+
+### AC1 — happy path
+`"password + passkey sign-in reaches dashboard, not /sign-in (base64 cookie regression)"`
+
+**Covers regression from commit `7f6eb1e`.**
+
+1. Signs up a fresh user and enrolls a passkey credential.
+2. Signs out.
+3. Signs back in with email + password → passkey challenge.
+4. **Asserts `not.toHaveURL(/\/sign-in/)` — the pre-fix failure** (sid: null → requireAal2() redirect loop).
+5. Calls `passIntentToDashboard(page)` + `expectSignedInShell(page)` to confirm the authenticated shell is visible.
+
+### AC1 — failure path
+`"protected route redirects to /sign-in after AAL2 cookie is removed (fail-closed guard)"`
+
+**Ensures the fix didn't accidentally widen the gate** — a missing AAL2 marker must still result in a /sign-in redirect (same fail-closed logic the pre-fix state triggered).
+
+1. Signs up a fresh user and enrolls a passkey (establishes a valid AAL2 session).
+2. Reads all cookies from the browser context, removes the `wlt_mfa` cookie, and re-applies the rest (simulates an absent/expired/null-sid marker).
+3. Navigates to `/dashboard`.
+4. **Asserts `toHaveURL(/\/sign-in/)` — guard is still fail-closed**.
+
+### AC2 (middleware `session.user` access)
+Not an additional E2E test — the observable browser-side behavior is unchanged (authenticated navigation still works). The fix is fully covered by the unit test `middleware-refresh.test.ts` (assertion: `sessionUserPropAccesses === 0`).
+
+---
+
+## Per-surface vertical test note (`[per-surface-vertical-test]`)
+
+Both tests exercise the REAL auth → passkey-2FA → RLS render vertical on a prod-like build (E2E_PASSKEY requires a real Supabase project, no mocked auth or service-role key). The read path (`requireAal2()` → RLS-gated page render) is traversed on `/dashboard` after sign-in.
+
+---
+
+## Data cleanup
+
+Both tests use `e2e-passkey-reg-*@example.com` and `e2e-passkey-failclosed-*@example.com` email patterns, which match the `e2e-%@example.com` glob in `purge-e2e-users.ts`. Global teardown hard-deletes them from `auth.users` (cascade removes all application rows). No residue.
+
+---
+
+## Pipeline verification
+
+- `pnpm tsc --noEmit` — no output (clean).
+- `pnpm exec playwright test e2e/passkey-login-regression.spec.ts --list` — 2 tests listed, no parse errors.
+- Tests skip cleanly in environments without `E2E_PASSKEY=1` (identical gate pattern to `passkey-flow.spec.ts`).
+
+---
+
+**Next recommended command:** `/review` — PR #138 is open and the new spec is committed to the branch.
