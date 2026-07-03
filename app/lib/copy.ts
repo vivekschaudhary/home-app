@@ -653,6 +653,7 @@ export const COPY = {
     submitCta: "Add account",
     submitCtaLoading: "Adding…",
     cancelCta: "Cancel",
+    importCta: "Import transactions",
     success: "Account added",
     errorDisabled: "Manual accounts aren't available yet.",
     errorCurrency: "Only USD accounts are supported right now.",

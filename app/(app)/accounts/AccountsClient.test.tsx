@@ -1,20 +1,39 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ConnectionView } from "@/app/lib/aggregation-client";
+import type { ConnectionView, ManualAccountView } from "@/app/lib/aggregation-client";
 import { COPY } from "@/app/lib/copy";
 
 // Heavy browser deps the component pulls in — stubbed so it renders in jsdom.
 vi.mock("react-plaid-link", () => ({ usePlaidLink: () => ({ open: vi.fn(), ready: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
+// Stub CSV wizard — papaparse and apple-card preset are heavy/unavailable in jsdom.
+vi.mock("./CsvImportWizard", () => ({
+  CsvImportWizard: ({
+    accountId,
+    onCancel,
+  }: {
+    accountId: string;
+    onCancel: () => void;
+  }) => (
+    <div data-testid="csv-wizard" data-account-id={accountId}>
+      <button type="button" onClick={onCancel}>
+        {COPY.csvWizard.cancel}
+      </button>
+    </div>
+  ),
+}));
+
 const fetchConnections = vi.fn();
+const fetchManualAccountsMock = vi.fn().mockResolvedValue([]);
 const triggerRefreshMock = vi.fn();
 vi.mock("@/app/lib/aggregation-client", async (orig) => {
   const actual = await orig<typeof import("@/app/lib/aggregation-client")>();
   return {
     ...actual,
     fetchConnections: () => fetchConnections(),
+    fetchManualAccounts: () => fetchManualAccountsMock(),
     triggerRefresh: () => triggerRefreshMock(),
   };
 });
@@ -44,8 +63,18 @@ const CONNECTION: ConnectionView = {
 
 afterEach(() => {
   fetchConnections.mockReset();
+  fetchManualAccountsMock.mockReset();
+  fetchManualAccountsMock.mockResolvedValue([]);
   triggerRefreshMock.mockReset();
 });
+
+const MANUAL_ACCOUNT: ManualAccountView = {
+  id: "ma1",
+  name: "Apple Card",
+  kind: "credit",
+  currency: "USD",
+  institutionName: "Apple",
+};
 
 describe("AccountsClient — reconcile on mount (#36 regression)", () => {
   it("a stale/transiently-EMPTY initial render self-heals: re-fetches on mount and shows the connection", async () => {
@@ -142,5 +171,52 @@ describe("AccountsClient — mount-trigger and sync indicator", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// regression: WLT-27-4 — "Import transactions" button missing from manual account cards
+describe("AccountsClient — CSV import wizard entry point", () => {
+  it("shows Import transactions button on a manual account card", async () => {
+    fetchConnections.mockResolvedValue([]);
+    fetchManualAccountsMock.mockResolvedValue([MANUAL_ACCOUNT]);
+    triggerRefreshMock.mockResolvedValue(false);
+
+    render(<AccountsClient initialConnections={[]} manualAccountsEnabled={true} />);
+
+    // The user's observable symptom: no import button is visible on the manual account card.
+    // After the fix, this button must appear.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: COPY.manualAccount.importCta })).toBeTruthy(),
+    );
+  });
+
+  it("opens CsvImportWizard for the correct account when Import transactions is clicked", async () => {
+    fetchConnections.mockResolvedValue([]);
+    fetchManualAccountsMock.mockResolvedValue([MANUAL_ACCOUNT]);
+    triggerRefreshMock.mockResolvedValue(false);
+
+    render(<AccountsClient initialConnections={[]} manualAccountsEnabled={true} />);
+
+    const importBtn = await screen.findByRole("button", { name: COPY.manualAccount.importCta });
+    fireEvent.click(importBtn);
+
+    const wizard = screen.getByTestId("csv-wizard");
+    expect(wizard).toBeTruthy();
+    expect(wizard.getAttribute("data-account-id")).toBe(MANUAL_ACCOUNT.id);
+  });
+
+  it("closes CsvImportWizard when cancel is clicked", async () => {
+    fetchConnections.mockResolvedValue([]);
+    fetchManualAccountsMock.mockResolvedValue([MANUAL_ACCOUNT]);
+    triggerRefreshMock.mockResolvedValue(false);
+
+    render(<AccountsClient initialConnections={[]} manualAccountsEnabled={true} />);
+
+    const importBtn = await screen.findByRole("button", { name: COPY.manualAccount.importCta });
+    fireEvent.click(importBtn);
+    expect(screen.getByTestId("csv-wizard")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.cancel }));
+    expect(screen.queryByTestId("csv-wizard")).toBeNull();
   });
 });
