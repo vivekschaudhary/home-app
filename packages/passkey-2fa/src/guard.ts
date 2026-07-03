@@ -59,7 +59,12 @@ async function currentSessionId(): Promise<string | null> {
   if (!raw) return null;
 
   try {
-    const { access_token } = JSON.parse(raw) as { access_token?: string };
+    // @supabase/ssr v0.5+ base64url-encodes cookie values: "base64-<base64url(json)>".
+    // Older versions and the `raw` cookieEncoding option store plain JSON directly.
+    const jsonStr = raw.startsWith("base64-")
+      ? Buffer.from(raw.slice("base64-".length), "base64url").toString("utf-8")
+      : raw;
+    const { access_token } = JSON.parse(jsonStr) as { access_token?: string };
     if (!access_token) return null;
     const payload = JSON.parse(Buffer.from(access_token.split(".")[1], "base64url").toString());
     return typeof payload.session_id === "string" ? payload.session_id : null;
