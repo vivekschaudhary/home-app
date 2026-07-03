@@ -1,0 +1,7 @@
+# Compass orchestrator run state — telemetry (runs/hitl jsonl) + per-run step
+# artifacts. Local, NOT committed: the durable event spine lives in ~/.compass,
+# and committing this dir perpetually dirties the working tree, which breaks
+# build-branch isolation and sweeps telemetry into code PRs (#175). Reads (audit,
+# cockpit, WBS) work on the on-disk files regardless of git-tracking.
+*
+!.gitignore

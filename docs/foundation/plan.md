@@ -6,6 +6,8 @@ status: living
 created: 2026-06-05
 last_refreshed: 2026-06-09
 parent: FOUNDATION-PRODUCT
+confluence_page_id: 884737
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/884737/Project+Plan+Wealth+at+Your+Fingertips
 ---
 
 # Project Plan — Wealth at Your Fingertips

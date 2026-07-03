@@ -36,6 +36,8 @@ approved: 2026-06-29
 source_run: create-brief--WLT-27--20260628T203401
 confluence_page_id: 720897
 confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/720897/Manual+Account+Entry+CSV+Import+Multi-Region+Account+Isolation
+jira_epic_key: KAN-7
+jira_epic_url: https://vc1023.atlassian.net/browse/KAN-7
 ---
 
 # Manual Account Entry + CSV Import + Multi-Region Account Isolation

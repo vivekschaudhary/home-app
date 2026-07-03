@@ -13,6 +13,8 @@ key_metric:
   source: Vercel + Supabase + Inngest + Plaid (aggregation) billing
 measurement_window_months: 24
 check_in_cadence: quarterly
+confluence_page_id: 819201
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/819201/Foundational+Architecture+Bet+Wealth+at+Your+Fingertips
 ---
 
 # Foundational Architecture Bet — Wealth at Your Fingertips

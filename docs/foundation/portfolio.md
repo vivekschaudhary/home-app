@@ -11,6 +11,8 @@ mvp_bet_count: 5
 post_mvp_item_count: 7
 primary: gdrive://1xo-YGXxGIuv7Vl0GDDx8ohG9d3GndlP5ImCRSgmA8wo
 last_synced: 2026-06-05
+confluence_page_id: 851969
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/851969/MVP+Bet+Portfolio+Wealth+at+Your+Fingertips
 ---
 
 > **Primary artifact (stakeholders read here):** https://docs.google.com/document/d/1xo-YGXxGIuv7Vl0GDDx8ohG9d3GndlP5ImCRSgmA8wo/edit

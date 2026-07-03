@@ -6,6 +6,8 @@ primary: gdrive://1Xqe3Ij9zh1O9sIqLQGe6joqIifqBblhBHEqwG8E1VbQ
 last_synced: 2026-06-05
 research: gdrive://1PqhTQAfer6lRqNVfk8-bG3tWDa2nLS9Ez54-wnsZrO4
 source: gdrive://19PB3bcm5xj9m1GCPnPmg3otQ3HtV2v9Q1MmF5oBDkXk
+confluence_page_id: 786433
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/786433/Foundational+Product+Bet+Wealth+at+Your+Fingertips
 ---
 
 > **Primary artifact (stakeholders read here):** https://docs.google.com/document/d/1Xqe3Ij9zh1O9sIqLQGe6joqIifqBblhBHEqwG8E1VbQ/edit

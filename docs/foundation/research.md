@@ -4,6 +4,8 @@ status: approved
 approved_date: 2026-06-05
 primary: gdrive://1PqhTQAfer6lRqNVfk8-bG3tWDa2nLS9Ez54-wnsZrO4
 last_synced: 2026-06-05
+confluence_page_id: 917505
+confluence_url: https://vc1023.atlassian.net/wiki/spaces/homeapp/pages/917505/Foundation+Research+Wealth+at+Your+Fingertips
 ---
 
 > **Primary artifact (stakeholders read here):** https://docs.google.com/document/d/1PqhTQAfer6lRqNVfk8-bG3tWDa2nLS9Ez54-wnsZrO4/edit
