@@ -98,7 +98,8 @@ export const COPY = {
     validationEmail: "Enter a valid email address, like name@example.com.",
     validationPassword: "Your password needs at least 12 characters.",
     invalidCredentials: "That email and password combination doesn't match our records. Try again.",
-    emailConfirmationRequired: "Please confirm your email first — check your inbox for the link we sent.",
+    emailConfirmationRequired:
+      "Please confirm your email first — check your inbox for the link we sent.",
     rateLimited: "Too many attempts. Wait a minute, then try again.",
     network: "You appear to be offline. Check your connection and try again.",
     server: "Something went wrong on our side — your information is safe. Try again in a minute.",
@@ -114,12 +115,13 @@ export const COPY = {
     emptyTitle: "No accounts connected yet",
     emptyBody: "Connect a bank to see your real transactions and let the platform work for you.",
     emptyCta: "Connect your first account",
-    addAnother: "Add another account",
+    addAnother: "Add a Plaid account",
     syncing: "Syncing your transactions…",
     connectedStatus: "Connected",
     syncingStatus: "Syncing",
     importingStatus: "Importing…", // historical pull in progress (WLT-10)
-    importingNote: "Importing your history — this can take a minute. You can keep using the app; we'll keep loading in the background.",
+    importingNote:
+      "Importing your history — this can take a minute. You can keep using the app; we'll keep loading in the background.",
     needsReauthStatus: "Needs sign-in", // connection-health states surface fully in a later story
     errorStatus: "Error",
     rowLastSynced: "Updated {time}", // {time} = relative time (e.g. "just now", "2m ago")
@@ -134,7 +136,8 @@ export const COPY = {
     whyHeading: "Why",
     whyBody: "To show your real money picture and power your workflows and insights.",
     retentionHeading: "How long",
-    retentionBody: "Until you disconnect. You can remove an account anytime, and we'll stop updating it.",
+    retentionBody:
+      "Until you disconnect. You can remove an account anytime, and we'll stop updating it.",
     cta: "Connect account",
     notNow: "Not now",
   },
@@ -176,7 +179,8 @@ export const COPY = {
     explore: "I'm not sure yet — just let me look around",
     declaring: "Saving…",
     doneTitle: "Got it. We're putting your plan together.",
-    doneBody: "We'll use this to set up the right things for you. Next, connect an account so we can work with your real numbers.",
+    doneBody:
+      "We'll use this to set up the right things for you. Next, connect an account so we can work with your real numbers.",
     doneCta: "Connect an account",
     doneSecondary: "I'll do that later",
   },
@@ -188,7 +192,8 @@ export const COPY = {
   // WLT-12 workflow engine — net-worth snapshot card (copy.md verbatim).
   workflow: {
     planReadyTitle: "Your plan's ready",
-    planReadyBody: "Connect an account and we'll turn this into your real money picture — and your first move.",
+    planReadyBody:
+      "Connect an account and we'll turn this into your real money picture — and your first move.",
     planReadyConnectCta: "Connect an account",
     planReadyLater: "I'll do this later",
     assembling: "Putting your snapshot together…",
@@ -222,7 +227,8 @@ export const COPY = {
   metrics: {
     title: "Metrics — internal",
     generatedAt: "Generated {timestamp}",
-    preLaunchBanner: "Too little traffic to read as signal yet (total n = {n}). Baselines only — no KR verdicts.",
+    preLaunchBanner:
+      "Too little traffic to read as signal yet (total n = {n}). Baselines only — no KR verdicts.",
     ttfvHeading: "TTFV — signup → first action",
     ttfvP80Label: "p80",
     ttfvTargetHit: "✓ under 3m target",
@@ -280,7 +286,8 @@ export const COPY = {
     expiredCta: "Request a new link",
     // SUP-7 — accounts with an authenticator must prove the second factor before
     // a reset (a reset must not bypass MFA). Revealed when the server asks for it.
-    mfaPrompt: "For your security, enter your authenticator code to finish resetting your password.",
+    mfaPrompt:
+      "For your security, enter your authenticator code to finish resetting your password.",
     codeInvalid: "That code didn't match — enter the current one from your app.",
     codeExpired: "That code expired — enter the current one from your app.",
   },
@@ -329,7 +336,8 @@ export const COPY = {
     recap: "{movement}. Net worth {netWorth}. {percent}% toward your {target} target.",
     progressBar: "Progress toward target: {percent} percent",
     acked: "Saved. We'll keep tracking toward your target.",
-    spend: "Where your money went: spent {total} this week, {comparison}. Top categories: {categories}.",
+    spend:
+      "Where your money went: spent {total} this week, {comparison}. Top categories: {categories}.",
   },
   // WLT-17 — "where your money went" (spending vs last week). copy.md verbatim.
   recapSpend: {
@@ -407,7 +415,8 @@ export const COPY = {
     amountPlaceholder: "0.00",
     percentLabel: "Percent of your typical monthly spending",
     percentHelper: "{percent}% of your typical monthly spending ≈ {amount}/mo",
-    percentNeedsHistory: "Set a dollar amount for now — we'll have a percent once we've seen about a month.",
+    percentNeedsHistory:
+      "Set a dollar amount for now — we'll have a percent once we've seen about a month.",
     setCta: "Set budget",
     saveCta: "Save",
     savingCta: "Saving…",
@@ -424,7 +433,8 @@ export const COPY = {
     pickerEmpty: "You're already budgeting every category we see.",
     pickerCancel: "Cancel",
     emptyTitle: "Nothing to budget yet",
-    emptyBody: "Connect an account and we'll show your spending by category so you can set budgets.",
+    emptyBody:
+      "Connect an account and we'll show your spending by category so you can set budgets.",
     emptyCta: "Connect an account",
     otherCategory: "Other",
   },
@@ -529,7 +539,8 @@ export const COPY = {
   budgetTransfers: {
     groupLabel: "Transfers & Payments",
     groupCaption: "Not counted as spending",
-    groupHelp: "Money moved between your accounts and credit-card payments — counting these would double-count what you already spent.",
+    groupHelp:
+      "Money moved between your accounts and credit-card payments — counting these would double-count what you already spent.",
     nudgeOne: "We set aside 1 transfer or payment so it doesn't inflate your spending.",
     nudgeMany: "We set aside {count} transfers & payments so they don't inflate your spending.",
     nudgeReview: "Review",
@@ -622,7 +633,8 @@ export const COPY = {
     reopenAction: "Re-open",
     reopenedToast: "Re-opened",
     emptyDoneTitle: "Nothing resolved yet",
-    emptyDoneBody: "Follow-ups you mark done will show here — so you can look back, or re-open one if it still needs you.",
+    emptyDoneBody:
+      "Follow-ups you mark done will show here — so you can look back, or re-open one if it still needs you.",
   },
   followupsA11y: {
     flagA11y: "Flag {merchant} to follow up",
@@ -677,7 +689,8 @@ export const COPY = {
     emptyNoAccountBody: "Connect an account and your activity will show up here.",
     emptyNoAccountCta: "Connect an account",
     emptyNoneTitle: "Nothing to show yet",
-    emptyNoneBody: "We don't see any transactions yet — if you just connected, they may still be syncing.",
+    emptyNoneBody:
+      "We don't see any transactions yet — if you just connected, they may still be syncing.",
     emptySearch: "No transactions match “{query}”.",
     error: "We couldn't load your transactions just now — try again.",
     retry: "Try again",
@@ -753,7 +766,8 @@ export const COPY = {
     slowUpload: "Still importing — this can take a moment.",
     success: "{N} transactions imported, {M} already in your history.",
     successAllSeen: "All {N} transactions are already in your history — nothing new was added.",
-    errorRowLimit: "This file has more than 10,000 rows. Split it into smaller parts and import each one.",
+    errorRowLimit:
+      "This file has more than 10,000 rows. Split it into smaller parts and import each one.",
     errorNetwork: "Import failed — check your connection and try again.",
     errorServer: "Our server couldn't complete the import — try again in a moment.",
   },
