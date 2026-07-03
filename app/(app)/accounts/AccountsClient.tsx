@@ -16,6 +16,7 @@ import {
 } from "@/app/lib/aggregation-client";
 import { COPY } from "@/app/lib/copy";
 import { isImporting, statusFor } from "./import-state";
+import { CsvImportWizard } from "./CsvImportWizard";
 import { ManualAccountForm } from "./ManualAccountForm";
 
 function errorCopy(e: AggError): string {
@@ -54,6 +55,7 @@ export function AccountsClient({
   const [manualAccounts, setManualAccounts] = useState<ManualAccountView[]>([]);
   const [consentOpen, setConsentOpen] = useState(false);
   const [manualFormOpen, setManualFormOpen] = useState(false);
+  const [csvImportAccount, setCsvImportAccount] = useState<ManualAccountView | null>(null);
   const [linkToken, setLinkToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -278,7 +280,15 @@ export function AccountsClient({
                   statusLabel={COPY.accounts.connectedStatus}
                   lastSyncedLabel={null}
                   ariaLabel={`${a.institutionName ?? a.name} ${a.kind} — manual account`}
-                  action={null}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setCsvImportAccount(a)}
+                      className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
+                    >
+                      {COPY.manualAccount.importCta}
+                    </button>
+                  }
                 />
               ))}
             </ul>
@@ -335,6 +345,18 @@ export function AccountsClient({
             await refresh();
           }}
           onCancel={() => setManualFormOpen(false)}
+        />
+      ) : null}
+
+      {csvImportAccount ? (
+        <CsvImportWizard
+          accountId={csvImportAccount.id}
+          accountCurrency={csvImportAccount.currency}
+          onDone={async () => {
+            setCsvImportAccount(null);
+            await refresh();
+          }}
+          onCancel={() => setCsvImportAccount(null)}
         />
       ) : null}
     </div>
