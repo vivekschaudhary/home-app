@@ -27,6 +27,7 @@
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { expectSignedInShell, passIntentToDashboard, signOutViaShell } from "./helpers";
+import { COPY } from "@/app/lib/copy";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const PASSWORD = "correct horse battery staple";
@@ -49,13 +50,13 @@ async function attachVirtualAuthenticator(context: BrowserContext, page: Page): 
 
 async function signUpWithPasskey(page: Page, email: string): Promise<void> {
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(PASSWORD);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
   await expect(
-    page.getByRole("heading", { name: "Secure your account with a passkey" }),
+    page.getByRole("heading", { name: COPY.mfaEnroll.title }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await passIntentToDashboard(page);
   await expectSignedInShell(page);
 }
@@ -80,9 +81,9 @@ test.describe("passkey login regression — PR #138", () => {
       await signOutViaShell(page);
 
       // Sign in — the app issues an automatic passkey challenge after password.
-      await page.getByLabel("Email").fill(email);
-      await page.getByLabel("Password").fill(PASSWORD);
-      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByLabel(COPY.signup.emailLabel).fill(email);
+      await page.getByLabel(COPY.signup.passwordLabel).fill(PASSWORD);
+      await page.getByRole("button", { name: COPY.signin.cta }).click();
 
       // Pre-fix: lands back on /sign-in because sid was null in the AAL2 token.
       // Post-fix: must NOT land on /sign-in; reaches /onboarding/intent instead.
