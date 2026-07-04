@@ -523,6 +523,141 @@ describe("CsvImportWizard — hasError rows excluded from API payload", () => {
   });
 });
 
+function renderWizardINR() {
+  return render(
+    <CsvImportWizard
+      accountId={ACCOUNT_ID}
+      accountCurrency="INR"
+      onDone={mockOnDone}
+      onCancel={mockOnCancel}
+    />,
+  );
+}
+
+// regression: true
+// Reproduces: HDFC Bank India CSV uses DD/MM/YYYY (4-digit year). parseDate()
+// previously always treated the first segment as MM (month-first / US convention),
+// so "10/03/2026" was stored as 2026-10-03 (October 3) instead of 2026-03-10
+// (March 10) — a future date the user had not reached yet.
+describe("CsvImportWizard — INR account DD/MM/YYYY date parsing (HDFC Bank format)", () => {
+  it("converts DD/MM/YYYY (INR account, ambiguous day ≤ 12) to correct ISO YYYY-MM-DD", async () => {
+    // "10/03/2026": day=10, month=03 (March), year=2026 → must become 2026-03-10.
+    // Before fix: parsed as MM/DD/YYYY → 2026-10-03 (October 3, a future date).
+    // After fix: INR currency flag triggers DD/MM/YYYY → 2026-03-10 (March 10).
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ inserted: 1, superseded: 0, removed: 0 }),
+    } as Response);
+
+    setupParse(
+      ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt."],
+      [{ Date: "10/03/2026", Narration: "NEFT DR-HDFC-SALARY", "Withdrawal Amt.": "10000", "Deposit Amt.": "" }],
+    );
+    renderWizardINR();
+    uploadFile();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Narration" } });
+    fireEvent.click(screen.getByLabelText(COPY.csvWizard.splitToggleLabel));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDebit), { target: { value: "Withdrawal Amt." } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapCredit), { target: { value: "Deposit Amt." } });
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }));
+
+    await waitFor(() =>
+      screen.getByText(
+        COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"),
+      ),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
+    expect(body.rows[0].occurredOn).toBe("2026-03-10");
+
+    fetchMock.mockRestore();
+  });
+
+  it("converts DD/MM/YYYY (INR account, unambiguous day > 12) to correct ISO YYYY-MM-DD", async () => {
+    // "15/07/2026": day=15 > 12, unambiguous → 2026-07-15 regardless of currency.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ inserted: 1, superseded: 0, removed: 0 }),
+    } as Response);
+
+    setupParse(
+      ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt."],
+      [{ Date: "15/07/2026", Narration: "IMPS-TRANSFER", "Withdrawal Amt.": "500000", "Deposit Amt.": "" }],
+    );
+    renderWizardINR();
+    uploadFile();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Narration" } });
+    fireEvent.click(screen.getByLabelText(COPY.csvWizard.splitToggleLabel));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDebit), { target: { value: "Withdrawal Amt." } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapCredit), { target: { value: "Deposit Amt." } });
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }));
+
+    await waitFor(() =>
+      screen.getByText(
+        COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"),
+      ),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
+    expect(body.rows[0].occurredOn).toBe("2026-07-15");
+
+    fetchMock.mockRestore();
+  });
+
+  it("still parses DD/MM/YY 2-digit year correctly for INR accounts", async () => {
+    // "03/07/26": day=03, month=07 (July), year=2026 → must become 2026-07-03.
+    // Both segments ≤ 12 — INR flag must resolve this as DD/MM/YY.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ inserted: 1, superseded: 0, removed: 0 }),
+    } as Response);
+
+    setupParse(
+      ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt."],
+      [{ Date: "03/07/26", Narration: "UPI-SWIGGY", "Withdrawal Amt.": "350", "Deposit Amt.": "" }],
+    );
+    renderWizardINR();
+    uploadFile();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Narration" } });
+    fireEvent.click(screen.getByLabelText(COPY.csvWizard.splitToggleLabel));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDebit), { target: { value: "Withdrawal Amt." } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapCredit), { target: { value: "Deposit Amt." } });
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }));
+
+    await waitFor(() =>
+      screen.getByText(
+        COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"),
+      ),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
+    expect(body.rows[0].occurredOn).toBe("2026-07-03");
+
+    fetchMock.mockRestore();
+  });
+});
+
 // regression: true
 // Reproduces: importing ICICI Bank / Indian-format CSV (DD/MM/YY dates) returned
 // 400 validation error because parseDate() only handled 4-digit years.

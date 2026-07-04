@@ -68,25 +68,51 @@ const EMPTY_MAPPING: Mapping = {
 
 // ── Pure helpers ──────────────────────────────────────────────────────────────
 
-function parseDate(raw: string): string {
+// Currencies whose bank exports use DD/MM/YYYY ordering (day-first, not month-first).
+const DD_MM_CURRENCIES = new Set(["INR"]);
+
+// parseDate converts a raw CSV date string to ISO YYYY-MM-DD.
+// currency: the account's ISO 4217 currency code — used to resolve ambiguous
+// dates like "03/10/2026" where DD/MM vs MM/DD depends on the account's region
+// (INR → DD/MM/YYYY; USD/others → MM/DD/YYYY). Unambiguous day-first dates
+// (first segment > 12) are always resolved as DD/MM regardless of currency.
+function parseDate(raw: string, currency?: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-  const mmddyyyy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
-  if (mmddyyyy) {
-    return `${mmddyyyy[3]}-${mmddyyyy[1].padStart(2, "0")}-${mmddyyyy[2].padStart(2, "0")}`;
+  const isDayFirst = !!currency && DD_MM_CURRENCIES.has(currency);
+
+  const slashFour = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  if (slashFour) {
+    const a = parseInt(slashFour[1], 10);
+    const b = parseInt(slashFour[2], 10);
+    const yyyy = slashFour[3];
+    if (a > 12 || isDayFirst) {
+      // DD/MM/YYYY: first segment is day, second is month.
+      return `${yyyy}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`;
+    }
+    // MM/DD/YYYY fallback (US convention).
+    return `${yyyy}-${slashFour[1].padStart(2, "0")}-${slashFour[2].padStart(2, "0")}`;
   }
-  const mmddyyyy2 = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(raw);
-  if (mmddyyyy2) {
-    return `${mmddyyyy2[3]}-${mmddyyyy2[1].padStart(2, "0")}-${mmddyyyy2[2].padStart(2, "0")}`;
+
+  const hyphenFour = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(raw);
+  if (hyphenFour) {
+    const a = parseInt(hyphenFour[1], 10);
+    const b = parseInt(hyphenFour[2], 10);
+    const yyyy = hyphenFour[3];
+    if (a > 12 || isDayFirst) {
+      return `${yyyy}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`;
+    }
+    return `${yyyy}-${hyphenFour[1].padStart(2, "0")}-${hyphenFour[2].padStart(2, "0")}`;
   }
+
   // 2-digit year (e.g. ICICI Bank "16/04/25" DD/MM/YY format).
-  // If first segment > 12 it can only be the day (DD/MM/YY); otherwise fall back
-  // to MM/DD/YY to match existing 4-digit-year behaviour for ambiguous dates.
+  // If first segment > 12 it can only be the day (DD/MM/YY); otherwise apply
+  // the same day-first currency logic before falling back to MM/DD/YY.
   const twoDigitYear = /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(raw);
   if (twoDigitYear) {
     const a = parseInt(twoDigitYear[1], 10);
     const b = parseInt(twoDigitYear[2], 10);
     const yyyy = 2000 + parseInt(twoDigitYear[3], 10);
-    if (a > 12) {
+    if (a > 12 || isDayFirst) {
       return `${yyyy}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`;
     }
     return `${yyyy}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`;
@@ -103,8 +129,8 @@ function parseSigned(raw: string): { amount: string; direction: "debit" | "credi
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function resolveRow(raw: Record<string, string>, m: Mapping): MappedRow {
-  const occurredOn = parseDate(raw[m.date] ?? "");
+function resolveRow(raw: Record<string, string>, m: Mapping, currency?: string): MappedRow {
+  const occurredOn = parseDate(raw[m.date] ?? "", currency);
   const description = (raw[m.description] ?? "").trim();
   const catRaw = m.category ? (raw[m.category] ?? "") : "";
   const category = catRaw.trim() || null;
@@ -307,7 +333,7 @@ export function CsvImportWizard({ accountId, accountCurrency, onDone, onCancel }
 
   function advanceToStep3() {
     if (!parsed || !canAdvanceStep2()) return;
-    setMappedRows(parsed.rows.map((r) => resolveRow(r, mapping)));
+    setMappedRows(parsed.rows.map((r) => resolveRow(r, mapping, accountCurrency)));
     setImportResult(null);
     setImportError(null);
     setStep(3);
