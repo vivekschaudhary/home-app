@@ -78,6 +78,19 @@ function parseDate(raw: string): string {
   if (mmddyyyy2) {
     return `${mmddyyyy2[3]}-${mmddyyyy2[1].padStart(2, "0")}-${mmddyyyy2[2].padStart(2, "0")}`;
   }
+  // 2-digit year (e.g. ICICI Bank "16/04/25" DD/MM/YY format).
+  // If first segment > 12 it can only be the day (DD/MM/YY); otherwise fall back
+  // to MM/DD/YY to match existing 4-digit-year behaviour for ambiguous dates.
+  const twoDigitYear = /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(raw);
+  if (twoDigitYear) {
+    const a = parseInt(twoDigitYear[1], 10);
+    const b = parseInt(twoDigitYear[2], 10);
+    const yyyy = 2000 + parseInt(twoDigitYear[3], 10);
+    if (a > 12) {
+      return `${yyyy}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`;
+    }
+    return `${yyyy}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`;
+  }
   return raw;
 }
 
