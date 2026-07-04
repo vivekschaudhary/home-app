@@ -473,7 +473,7 @@ describe("CsvImportWizard — 2-digit year date parsing (ICICI Bank DD/MM/YY for
       ),
     );
 
-    const [_url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
     // The API requires YYYY-MM-DD — "16/04/25" unparsed would cause a 400 validation error.
     expect(body.rows[0].occurredOn).toBe("2025-04-16");
@@ -510,7 +510,7 @@ describe("CsvImportWizard — 2-digit year date parsing (ICICI Bank DD/MM/YY for
       ),
     );
 
-    const [_url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
     expect(body.rows[0].occurredOn).toBe("2025-07-04");
 
