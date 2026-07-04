@@ -427,3 +427,93 @@ describe("CsvImportWizard — Step 4: Confirm", () => {
     fetchMock.mockRestore();
   });
 });
+
+// regression: true
+// Reproduces: importing ICICI Bank / Indian-format CSV (DD/MM/YY dates) returned
+// 400 validation error because parseDate() only handled 4-digit years.
+describe("CsvImportWizard — 2-digit year date parsing (ICICI Bank DD/MM/YY format)", () => {
+  it("converts DD/MM/YY (first segment > 12, unambiguous day-first) to ISO YYYY-MM-DD in the API payload", async () => {
+    // "16/04/25": first segment 16 > 12 → unambiguously DD/MM/YY → must become 2025-04-16.
+    // Before fix: parseDate returns "16/04/25" raw, API rejects with 400 validation error.
+    // After fix: parseDate returns "2025-04-16", import succeeds.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ inserted: 1, superseded: 0, removed: 0 }),
+    } as Response);
+
+    setupParse(
+      ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt."],
+      [{ Date: "16/04/25", Narration: "UPI-SPOTIFY", "Withdrawal Amt.": "179", "Deposit Amt.": "" }],
+    );
+    renderWizard();
+    uploadFile();
+
+    // Step 1 → 2
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+
+    // Map columns: date, description, enable split mode, debit + credit columns
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Narration" } });
+    fireEvent.click(screen.getByLabelText(COPY.csvWizard.splitToggleLabel));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDebit), { target: { value: "Withdrawal Amt." } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapCredit), { target: { value: "Deposit Amt." } });
+
+    // Step 2 → 3 (preview)
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    // Step 3 → 4 (confirm)
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+
+    // Trigger import
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }));
+
+    await waitFor(() =>
+      screen.getByText(
+        COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"),
+      ),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
+    // The API requires YYYY-MM-DD — "16/04/25" unparsed would cause a 400 validation error.
+    expect(body.rows[0].occurredOn).toBe("2025-04-16");
+
+    fetchMock.mockRestore();
+  });
+
+  it("converts MM/DD/YY (both segments ≤ 12, US-convention fallback) to ISO YYYY-MM-DD", async () => {
+    // "07/04/25": both segments ≤ 12 → ambiguous, defaults to MM/DD/YY → 2025-07-04.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ inserted: 1, superseded: 0, removed: 0 }),
+    } as Response);
+
+    setupParse(
+      ["Date", "Description", "Amount"],
+      [{ Date: "07/04/25", Description: "Coffee", Amount: "-5.00" }],
+    );
+    renderWizard();
+    uploadFile();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Description" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapAmount), { target: { value: "Amount" } });
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }));
+
+    await waitFor(() =>
+      screen.getByText(
+        COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"),
+      ),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string }> };
+    expect(body.rows[0].occurredOn).toBe("2025-07-04");
+
+    fetchMock.mockRestore();
+  });
+});
