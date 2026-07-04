@@ -35,11 +35,11 @@ const AUTO_SCAN_LIMIT = 8;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function money(n: number): string {
+function money(n: number, currency = "USD"): string {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
   } catch {
-    return `$${n.toFixed(2)}`;
+    return `${n.toFixed(2)} ${currency}`;
   }
 }
 function shortDate(iso: string): string {
@@ -53,7 +53,8 @@ function fill(template: string, vars: Record<string, string>): string {
 }
 
 function amountDisplay(row: TransactionRowDTO): string {
-  return row.direction === "credit" ? `+${money(row.amount)}` : money(row.amount);
+  const formatted = money(row.amount, row.currency);
+  return row.direction === "credit" ? `+${formatted}` : formatted;
 }
 function amountLabel(row: TransactionRowDTO): string {
   const a = amountDisplay(row);
@@ -462,7 +463,7 @@ export function TransactionsClient({
                     <CategoryPicker
                       current={r.category}
                       merchantLabel={r.merchant || r.description}
-                      amount={money(r.amount)}
+                      amount={money(r.amount, r.currency)}
                       categories={categories}
                       canRemember={!!r.merchant}
                       onPick={(categoryId, applyToMerchant) => handleRecat(r, categoryId, applyToMerchant)}

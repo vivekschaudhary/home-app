@@ -64,6 +64,7 @@ export default async function TransactionsPage({
         )}
       </div>
       <TransactionsClient
+        key={activeCurrency}
         initial={result.ok ? result.page : null}
         initialError={!result.ok}
         initialCategory={category}

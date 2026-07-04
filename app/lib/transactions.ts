@@ -99,8 +99,9 @@ type TxnRow = {
   dedup_key: string;
   pending: boolean | null;
   account_id: string | null;
+  currency: string;
 };
-const SELECT_COLS = "id, occurred_on, merchant, description, amount, direction, category, dedup_key, pending, account_id";
+const SELECT_COLS = "id, occurred_on, merchant, description, amount, direction, category, dedup_key, pending, account_id, currency";
 
 // WLT-26-1 — month filter: 'YYYY-MM' with month strictly 01–12; anything else
 // is ignored. The broader /\d{2}/ pattern would pass 00/13/99, which are invalid
@@ -194,6 +195,7 @@ export async function readTransactionsPage(
     pending: r.pending === true,
     isSubscription: subscriptionFlags.has(r.dedup_key), // WLT-24-1
     followupStatus: followupStatuses.get(r.dedup_key) ?? null, // WLT-25-1/2 — open | done | null
+    currency: r.currency || "USD",
   });
 
   // One keyset chunk starting strictly after `from` — account + search + month

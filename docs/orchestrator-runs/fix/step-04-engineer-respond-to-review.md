@@ -6,31 +6,30 @@ task: respond-to-review
 generated: 2026-07-03
 ---
 
-## Review response — PR #139 (fix/upload-transactions-non-plaid-account-er)
+## Review response — PR #142 (fix/go-transactions-filter-transactions-inr-)
 
 ### Findings reviewed
 
 **[ISSUE] Inline hex for SVG stroke (CategorySpendChart.tsx:124-132)**
-Already resolved in this branch. The original `main` code had `stroke="#9ca3af"` (gray hex). This branch replaced it with `className="stroke-green-500"` (Tailwind utility class). The reviewer cited `#22c55e` which was never in the code; the recommended fix (`stroke-green-500`) is already in place.
+Already resolved in this branch. The line uses `className="stroke-green-500"` (Tailwind utility). The hex `#22c55e` cited by the reviewer was never in this branch's code.
 
-**[NIT] Duplicate color sources for legend vs line**
-Also already resolved. This branch changed legend from `border-gray-400` to `border-green-500`, matching the line's `stroke-green-500`. Both sides now use the same `green-500` Tailwind token.
+**[NIT] Duplicate color sources for legend vs line (CategorySpendChart.tsx:149-153)**
+Also already resolved. Legend uses `border-green-500`; line uses `stroke-green-500` — both derive from the same `green-500` Tailwind token and stay in lockstep.
 
 No BLOCKERs. Reviewer recommended Approve.
 
-### No new commits required
+### Commits pushed
 
-Both findings were pre-addressed by the existing branch diff. All 600 tests green.
-
-### Files modified
-
-| Path | Change |
+| SHA | Description |
 |---|---|
-| `app/(app)/accounts/CsvImportWizard.tsx` | `parseDate()` 2-digit year branch added (root fix) |
-| `app/(app)/accounts/CsvImportWizard.test.tsx` | Regression tests for DD/MM/YY and MM/DD/YY 2-digit year paths |
-| `app/(app)/dashboard/CategorySpendChart.tsx` | `stroke` attr → `className="stroke-green-500"`; legend `border-gray-400` → `border-green-500` |
-| `e2e/icici-bank-csv-date-regression.spec.ts` | 3 gated E2E tests for ICICI Bank date regression |
+| `2476574` | `test: add E2E regression tests for INR currency display bugs` |
+
+The E2E file `e2e/inr-currency-display.spec.ts` (created by automation step-02 but left untracked) was committed and pushed as part of this response step.
+
+### PR comment
+
+Posted at https://github.com/vivekschaudhary/home-app/pull/142#issuecomment-4880761789 summarising that both findings were pre-addressed and the E2E file is now committed.
 
 ### Next
 
-PR #139 comment posted. Halting for re-review.
+Halting for re-review.
