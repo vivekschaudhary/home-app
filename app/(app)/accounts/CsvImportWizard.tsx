@@ -319,13 +319,15 @@ export function CsvImportWizard({ accountId, accountCurrency, onDone, onCancel }
     setImporting(true);
     setImportError(null);
 
-    const payload = mappedRows.map((r) => ({
-      occurredOn: r.occurredOn,
-      description: r.description,
-      amount: r.amount,
-      direction: r.direction,
-      category: r.category,
-    }));
+    const payload = mappedRows
+      .filter((r) => !r.hasError)
+      .map((r) => ({
+        occurredOn: r.occurredOn,
+        description: r.description,
+        amount: r.amount,
+        direction: r.direction,
+        category: r.category,
+      }));
 
     try {
       const res = await fetch(`/api/accounts/${accountId}/import`, {
@@ -366,7 +368,7 @@ export function CsvImportWizard({ accountId, accountCurrency, onDone, onCancel }
   };
 
   const previewRows = mappedRows.slice(0, 10);
-  const totalRows = parsed?.rows.length ?? 0;
+  const totalRows = mappedRows.filter((r) => !r.hasError).length;
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
