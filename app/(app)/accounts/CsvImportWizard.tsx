@@ -101,11 +101,19 @@ function parseSigned(raw: string): { amount: string; direction: "debit" | "credi
   return { amount: Math.abs(n).toFixed(2), direction: n < 0 ? "debit" : "credit" };
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 function resolveRow(raw: Record<string, string>, m: Mapping): MappedRow {
   const occurredOn = parseDate(raw[m.date] ?? "");
-  const description = raw[m.description] ?? "";
+  const description = (raw[m.description] ?? "").trim();
   const catRaw = m.category ? (raw[m.category] ?? "") : "";
   const category = catRaw.trim() || null;
+
+  // A row is invalid (hasError) if the date can't be parsed to ISO, the
+  // description is empty, or the amount is zero/unparseable. These mirror the
+  // route's isValidCsvRow checks so no invalid row reaches the server.
+  const invalidDate = !ISO_DATE_RE.test(occurredOn);
+  const emptyDesc = description.length === 0;
 
   if (m.splitMode) {
     const debitStr = (raw[m.debitColumn] ?? "").replace(/[$, ]/g, "");
@@ -113,16 +121,16 @@ function resolveRow(raw: Record<string, string>, m: Mapping): MappedRow {
     const debitAmt = parseFloat(debitStr);
     const creditAmt = parseFloat(creditStr);
     if (!isNaN(debitAmt) && debitAmt > 0) {
-      return { occurredOn, description, amount: debitAmt.toFixed(2), direction: "debit", category, hasError: false };
+      return { occurredOn, description, amount: debitAmt.toFixed(2), direction: "debit", category, hasError: invalidDate || emptyDesc };
     }
     if (!isNaN(creditAmt) && creditAmt > 0) {
-      return { occurredOn, description, amount: creditAmt.toFixed(2), direction: "credit", category, hasError: false };
+      return { occurredOn, description, amount: creditAmt.toFixed(2), direction: "credit", category, hasError: invalidDate || emptyDesc };
     }
     return { occurredOn, description, amount: "0.00", direction: "debit", category, hasError: true };
   }
 
   const parsed = parseSigned(raw[m.amount] ?? "");
-  if (!parsed) {
+  if (!parsed || parseFloat(parsed.amount) <= 0) {
     return { occurredOn, description, amount: "0.00", direction: "debit", category, hasError: true };
   }
 
@@ -134,7 +142,7 @@ function resolveRow(raw: Record<string, string>, m: Mapping): MappedRow {
     // else fall through to sign-inferred direction
   }
 
-  return { occurredOn, description, amount: parsed.amount, direction, category, hasError: false };
+  return { occurredOn, description, amount: parsed.amount, direction, category, hasError: invalidDate || emptyDesc };
 }
 
 function detectPreset(headers: string[]) {
