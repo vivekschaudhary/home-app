@@ -295,7 +295,7 @@ describe("CsvImportWizard — Step 4: Confirm", () => {
     ).toBeTruthy();
   });
 
-  it("import success: calls route handler and shows result summary (AC-8)", async () => {
+  it("import success: calls route handler with correct payload and shows result summary (AC-8)", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -313,10 +313,20 @@ describe("CsvImportWizard — Step 4: Confirm", () => {
       ),
     );
 
+    // Verify the route was called with the correct URL and method.
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/accounts/${ACCOUNT_ID}/import`,
       expect.objectContaining({ method: "POST" }),
     );
+
+    // Verify the payload body — this is what the route actually validates.
+    // Checking only method: "POST" is ceremony; checking rows catches hasError bugs.
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ occurredOn: string; amount: string; direction: string }> };
+    expect(body.rows).toHaveLength(2);
+    expect(body.rows[0].occurredOn).toBe("2026-01-01");
+    expect(body.rows[0].amount).toMatch(/^\d+(\.\d+)?$/);
+    expect(["debit", "credit"]).toContain(body.rows[0].direction);
 
     expect(screen.getByRole("button", { name: COPY.csvWizard.doneCta })).toBeTruthy();
     fetchMock.mockRestore();
@@ -425,6 +435,91 @@ describe("CsvImportWizard — Step 4: Confirm", () => {
 
     vi.useRealTimers();
     fetchMock.mockRestore();
+  });
+});
+
+// regression: true
+// Reproduces: hasError rows (amount="0.00") were included in the API payload,
+// causing the route to return 400 validation even when real transaction rows were valid.
+// Root cause: mappedRows.map(...) sent ALL rows; blank split-mode rows (opening balance,
+// blank trailing lines) resolve to hasError:true with amount="0.00".
+describe("CsvImportWizard — hasError rows excluded from API payload", () => {
+  it("BLOCKER: payload excludes blank split-mode rows (hasError:true) — only valid rows sent", async () => {
+    // 2 rows: 1 valid withdrawal + 1 opening-balance row (both columns blank → hasError).
+    // Before fix: both rows sent → route rejects batch with 400 (amount "0.00" fails parseFloat > 0).
+    // After fix: only the valid row is sent → import succeeds.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ inserted: 1, superseded: 0, removed: 0 }),
+    } as Response);
+
+    setupParse(
+      ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt."],
+      [
+        { Date: "2026-01-01", Narration: "Coffee", "Withdrawal Amt.": "5.00", "Deposit Amt.": "" },
+        // Opening balance row — both debit and credit blank → hasError:true → must NOT appear in payload.
+        { Date: "2026-01-02", Narration: "Opening Balance", "Withdrawal Amt.": "", "Deposit Amt.": "" },
+      ],
+    );
+    renderWizard();
+    uploadFile();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Narration" } });
+    fireEvent.click(screen.getByLabelText(COPY.csvWizard.splitToggleLabel));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDebit), { target: { value: "Withdrawal Amt." } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapCredit), { target: { value: "Deposit Amt." } });
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+
+    // Confirm button must show 1 (valid rows only), not 2 (all rows).
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }));
+
+    await waitFor(() =>
+      screen.getByText(
+        COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"),
+      ),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { rows: Array<{ amount: string; occurredOn: string }> };
+    // Only 1 row in the payload — the blank opening-balance row must be excluded.
+    expect(body.rows).toHaveLength(1);
+    expect(body.rows[0].occurredOn).toBe("2026-01-01");
+    // No row may have amount "0.00" — that would fail the route's parseFloat > 0 check.
+    expect(body.rows.every((r) => parseFloat(r.amount) > 0)).toBe(true);
+
+    fetchMock.mockRestore();
+  });
+
+  it("confirm button count reflects valid rows only (excludes hasError rows)", () => {
+    // 3 rows: 2 valid + 1 blank. Button must say "Import 2 transactions", not 3.
+    setupParse(
+      ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt."],
+      [
+        { Date: "2026-01-01", Narration: "Coffee", "Withdrawal Amt.": "5.00", "Deposit Amt.": "" },
+        { Date: "2026-01-02", Narration: "Salary", "Withdrawal Amt.": "", "Deposit Amt.": "2000.00" },
+        { Date: "2026-01-03", Narration: "Opening Balance", "Withdrawal Amt.": "", "Deposit Amt.": "" },
+      ],
+    );
+    renderWizard();
+    uploadFile();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDate), { target: { value: "Date" } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDescription), { target: { value: "Narration" } });
+    fireEvent.click(screen.getByLabelText(COPY.csvWizard.splitToggleLabel));
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapDebit), { target: { value: "Withdrawal Amt." } });
+    fireEvent.change(screen.getByLabelText(COPY.csvWizard.mapCredit), { target: { value: "Deposit Amt." } });
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.next }));
+
+    // Must be "2" (valid rows), not "3" (all rows including the blank one).
+    expect(
+      screen.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "2") }),
+    ).toBeTruthy();
   });
 });
 
