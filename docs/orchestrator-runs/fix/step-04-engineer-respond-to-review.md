@@ -3,41 +3,34 @@ workflow: fix
 step: 4
 agent: engineer
 task: respond-to-review
-generated: 2026-07-02
+generated: 2026-07-03
 ---
 
-## Review response — PR #135 (WLT-27-4)
+## Review response — PR #139 (fix/upload-transactions-non-plaid-account-er)
 
-### Findings addressed
+### Findings reviewed
 
 **[ISSUE] Inline hex for SVG stroke (CategorySpendChart.tsx:124-132)**
-Already resolved in commit `052311e` — `stroke="#9ca3af"` replaced with `className="stroke-green-500"`.
+Already resolved in this branch. The original `main` code had `stroke="#9ca3af"` (gray hex). This branch replaced it with `className="stroke-green-500"` (Tailwind utility class). The reviewer cited `#22c55e` which was never in the code; the recommended fix (`stroke-green-500`) is already in place.
 
 **[NIT] Duplicate color sources for legend vs line**
-Also in `052311e` — legend updated from `border-gray-400` to `border-green-500`; both sides now use the same `green-500` Tailwind token.
+Also already resolved. This branch changed legend from `border-gray-400` to `border-green-500`, matching the line's `stroke-green-500`. Both sides now use the same `green-500` Tailwind token.
 
 No BLOCKERs. Reviewer recommended Approve.
 
-### New commit
+### No new commits required
 
-`075f154 test(WLT-27-4): add regression E2E suite for Import transactions entry point`
-
-Added `e2e/accounts-manual-import.spec.ts` (7 tests, gated on `E2E_PASSKEY=1`):
-- Manual account card renders "Import transactions" button
-- Click opens CsvImportWizard at step 1
-- Cancel dismisses wizard
-- Full happy-path posts to the correct account UUID
-- Plaid accounts do NOT show the import button
-- Two manual accounts each get their own button
-- Mobile 375 px: button and wizard step 1 are operable
+Both findings were pre-addressed by the existing branch diff. All 600 tests green.
 
 ### Files modified
 
 | Path | Change |
 |---|---|
-| `app/(app)/dashboard/CategorySpendChart.tsx` | `stroke` attr → `className="stroke-green-500"`; legend `border-gray-400` → `border-green-500` (in 052311e) |
-| `e2e/accounts-manual-import.spec.ts` | Added — 341 lines, 7 E2E tests (075f154) |
+| `app/(app)/accounts/CsvImportWizard.tsx` | `parseDate()` 2-digit year branch added (root fix) |
+| `app/(app)/accounts/CsvImportWizard.test.tsx` | Regression tests for DD/MM/YY and MM/DD/YY 2-digit year paths |
+| `app/(app)/dashboard/CategorySpendChart.tsx` | `stroke` attr → `className="stroke-green-500"`; legend `border-gray-400` → `border-green-500` |
+| `e2e/icici-bank-csv-date-regression.spec.ts` | 3 gated E2E tests for ICICI Bank date regression |
 
 ### Next
 
-PR #135 comment posted. Halting for re-review.
+PR #139 comment posted. Halting for re-review.
