@@ -18,6 +18,7 @@ export interface TransactionRowDTO {
   pending: boolean;
   isSubscription: boolean; // WLT-24-1 — the user marked this charge as a subscription
   followupStatus: "open" | "done" | null; // WLT-25-1/2 — follow-up state (open / resolved / none)
+  currency: string; // ISO 4217 code — used to format the amount with the correct symbol
 }
 
 // WLT-23-2 — an account option for the account filter (the user's own accounts).

@@ -81,6 +81,7 @@ const r = (over: Partial<TransactionRowDTO> & { id: string }): TransactionRowDTO
   pending: false,
   isSubscription: false,
   followupStatus: null,
+  currency: "USD",
   ...over,
 });
 
