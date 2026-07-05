@@ -29,7 +29,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   { key: "dashboard", label: COPY.nav.dashboard, href: "/dashboard", icon: HomeIcon, status: "live" },
   { key: "budget", label: COPY.nav.budget, href: "/budget", icon: ChartPieIcon, status: "live" },
   { key: "goals", label: COPY.nav.goals, href: "/goals", icon: FlagIcon, status: "coming_soon" },
-  { key: "debt", label: COPY.nav.debt, href: "/debt", icon: ScaleIcon, status: "coming_soon" },
+  { key: "debt", label: COPY.nav.debt, href: "/debt", icon: ScaleIcon, status: "live" }, // WLT-28-C
   { key: "investments", label: COPY.nav.investments, href: "/investments", icon: ArrowTrendingUpIcon, status: "coming_soon" },
   { key: "subscriptions", label: COPY.nav.subscriptions, href: "/subscriptions", icon: ArrowPathIcon, status: "live" }, // WLT-24-1
   // WLT-23-1 — the all-accounts ledger; adjacent to Accounts (the activity *in* them).

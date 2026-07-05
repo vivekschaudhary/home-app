@@ -16,6 +16,7 @@ import {
 } from "@/app/lib/transactions-client";
 import { markSubscription, unmarkSubscriptionFromLedger } from "@/app/lib/subscriptions-client";
 import { flagFollowup, reopenFollowup, resolveFollowup } from "@/app/lib/followups-client";
+import { dismissDebtCandidate } from "@/app/lib/debts-client";
 
 const C = COPY.transactions;
 const A = COPY.transactionsA11y;
@@ -23,6 +24,8 @@ const SUB = COPY.subscriptions;
 const SUBA = COPY.subscriptionsA11y;
 const FU = COPY.followups;
 const FUA = COPY.followupsA11y;
+const DB = COPY.debts;
+const DBA = COPY.debtsA11y;
 
 // Select sentinel for the "all" (unfiltered) option — distinct from a real account
 // id (uuid) and from the "" category value (the null-category "Other" bucket).
@@ -138,6 +141,18 @@ export function TransactionsClient({
     );
     setToast(status === "open" ? FU.resolvedToast : status === "done" ? FU.reopenedToast : FU.flaggedToast);
   }
+  // WLT-28-B — dismiss a debt candidate badge from the transaction row. Per-charge;
+  // sets dismissed_at on the flag so the detector won't re-surface it.
+  async function handleDismissDebtCandidate(r: TransactionRowDTO) {
+    const res = await dismissDebtCandidate(r.dedupKey);
+    if (!res.ok) {
+      setToast(DB.errorSave);
+      return;
+    }
+    setRows((rs) => rs.map((x) => (x.dedupKey === r.dedupKey ? { ...x, isDebtCandidate: false } : x)));
+    setToast(DB.dismissedToast);
+  }
+
   const didMount = useRef(false);
 
   // Replace the list with a fresh first page for the current filters + search.
@@ -444,6 +459,30 @@ export function TransactionsClient({
                         aria-label={FUA.doneIndicatorA11y}
                       >
                         {FU.doneIndicator}
+                      </span>
+                    ) : null}
+                    {/* WLT-28-B — debt candidate badge: shown only when the detector
+                        auto-flagged this transaction as a potential debt payment. */}
+                    {r.isDebtCandidate ? (
+                      <span className="ml-2 inline-flex items-center gap-1 align-middle">
+                        <span className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
+                          {DB.badge}
+                        </span>
+                        <Link
+                          href={`/debt/new?sourceFlagId=${encodeURIComponent(r.dedupKey)}&merchant=${encodeURIComponent(r.merchant || r.description)}&amount=${encodeURIComponent(String(r.amount))}`}
+                          className="rounded px-1.5 py-0.5 text-xs font-medium text-orange-700 underline hover:text-orange-900"
+                          aria-label={DBA.addA11y}
+                        >
+                          {DB.addCta}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleDismissDebtCandidate(r)}
+                          className="rounded px-1.5 py-0.5 text-xs text-gray-500 hover:text-gray-700"
+                          aria-label={fill(DBA.dismissA11y, { merchant: r.merchant || r.description })}
+                        >
+                          {DB.dismissCta}
+                        </button>
                       </span>
                     ) : null}
                   </td>

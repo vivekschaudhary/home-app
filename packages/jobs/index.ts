@@ -9,6 +9,7 @@ import {
 } from "./aggregation/sync";
 import { anomalyScanDaily } from "./recap/anomaly-scan";
 import { netWorthSnapshotDaily } from "./recap/snapshot";
+import { debtDetectionDaily } from "./debt/detect";
 
 export { inngest } from "./client";
 export { CONNECTION_LINKED_EVENT, CONNECTION_REFRESH_EVENT } from "./aggregation/sync";
@@ -20,4 +21,5 @@ export const functions = [
   aggregationSettleSweep,
   netWorthSnapshotDaily,
   anomalyScanDaily,
+  debtDetectionDaily,
 ];
