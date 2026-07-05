@@ -13,6 +13,8 @@ const PAGES = [
   "/unsupported",
   "/dashboard",
   "/settings/security",
+  "/debt",
+  "/debt/new",
 ];
 const API = [
   "/api/auth/sign-up",
@@ -32,6 +34,9 @@ const API = [
   "/api/auth/factors",
   // WLT-27-3: CSV import — warms the dynamic route handler before the E2E runs.
   "/api/accounts/00000000-0000-0000-0000-000000000000/import",
+  // WLT-28-B/C: debt tracker API routes.
+  "/api/debts",
+  "/api/transactions/debt-candidate/dismiss",
 ];
 
 export default async function globalSetup() {
