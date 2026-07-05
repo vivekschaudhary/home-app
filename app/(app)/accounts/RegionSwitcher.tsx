@@ -102,6 +102,11 @@ export function RegionSwitcher({
   currencies: string[];
   activeCurrency: string;
 }) {
+  // Guard here so the Suspense boundary is never mounted for single-currency
+  // users — AC-1, AC-9. The inner component has the same guard; this outer
+  // check is the primary gate so we never enter the Suspense subtree at all.
+  if (currencies.length <= 1) return null;
+
   // Wrap with Suspense: useSearchParams() inside RegionSwitcherInner requires a
   // Suspense boundary to enable static RSC rendering. The page is force-dynamic
   // so the Suspense boundary is thin (null fallback is fine — no visible flash).
