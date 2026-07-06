@@ -419,6 +419,7 @@ export function CsvImportWizard({ accountId, accountCurrency, onDone, onCancel }
 
       {/* Step heading — receives focus on step change (AC-11) */}
       <h2
+        id="csv-wizard-title"
         ref={headingRef}
         tabIndex={-1}
         className="text-xl font-semibold text-gray-900 outline-none"

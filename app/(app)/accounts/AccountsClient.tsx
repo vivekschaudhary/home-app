@@ -349,15 +349,24 @@ export function AccountsClient({
       ) : null}
 
       {csvImportAccount ? (
-        <CsvImportWizard
-          accountId={csvImportAccount.id}
-          accountCurrency={csvImportAccount.currency}
-          onDone={async () => {
-            setCsvImportAccount(null);
-            await refresh();
-          }}
-          onCancel={() => setCsvImportAccount(null)}
-        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="csv-wizard-title"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-8"
+        >
+          <div className="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
+            <CsvImportWizard
+              accountId={csvImportAccount.id}
+              accountCurrency={csvImportAccount.currency}
+              onDone={async () => {
+                setCsvImportAccount(null);
+                await refresh();
+              }}
+              onCancel={() => setCsvImportAccount(null)}
+            />
+          </div>
+        </div>
       ) : null}
     </div>
   );
