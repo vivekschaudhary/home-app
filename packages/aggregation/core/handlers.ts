@@ -30,6 +30,8 @@ export interface AccountView {
   balanceCurrent: string | null;
   balanceAvailable: string | null;
   balanceUpdatedAt: string | null;
+  nickname: string | null;
+  holderName: string | null;
 }
 
 export interface ConnectionView {
@@ -146,7 +148,7 @@ export function createAggregationHandlers(opts: AggregationHandlerOptions): Aggr
           .order("created_at", { ascending: true }),
         svc
           .from("financial_accounts")
-          .select("id, connection_id, name, kind, mask, balance_current, balance_available, balance_updated_at")
+          .select("id, connection_id, name, kind, mask, balance_current, balance_available, balance_updated_at, nickname, holder_name")
           .eq("user_id", userId)
           .is("deleted_at", null),
       ]);
@@ -161,6 +163,8 @@ export function createAggregationHandlers(opts: AggregationHandlerOptions): Aggr
           balanceCurrent: a.balance_current == null ? null : String(a.balance_current),
           balanceAvailable: a.balance_available == null ? null : String(a.balance_available),
           balanceUpdatedAt: (a.balance_updated_at as string | null) ?? null,
+          nickname: (a.nickname as string | null) ?? null,
+          holderName: (a.holder_name as string | null) ?? null,
         };
         const list = byConn.get(cid) ?? [];
         list.push(view);

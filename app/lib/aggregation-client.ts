@@ -9,6 +9,8 @@ export interface AccountView {
   balanceCurrent: string | null;
   balanceAvailable: string | null;
   balanceUpdatedAt: string | null;
+  nickname: string | null;
+  holderName: string | null;
 }
 
 export interface ConnectionView {
@@ -28,6 +30,8 @@ export interface ManualAccountView {
   kind: string;
   currency: string;
   institutionName: string | null;
+  nickname: string | null;
+  holderName: string | null;
 }
 
 export type AggError = "cancelled" | "institutionUnavailable" | "network" | "server";
@@ -104,6 +108,22 @@ export async function triggerRefresh(): Promise<boolean> {
 export async function disconnectConnection(id: string): Promise<boolean> {
   try {
     const res = await fetch(`/api/aggregation/connections/${id}/disconnect`, { method: "POST" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateAccount(
+  id: string,
+  patch: { nickname: string | null; holderName: string | null },
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/accounts/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
     return res.ok;
   } catch {
     return false;

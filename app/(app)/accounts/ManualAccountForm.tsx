@@ -46,6 +46,8 @@ export function ManualAccountForm({
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [institutionName, setInstitutionName] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [holderName, setHolderName] = useState("");
   const [kind, setKind] = useState<UserKind>("checking");
   const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(false);
@@ -69,7 +71,14 @@ export function ManualAccountForm({
       const res = await fetch("/api/accounts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), institutionName: institutionName.trim() || undefined, kind, currency }),
+        body: JSON.stringify({
+          name: name.trim(),
+          institutionName: institutionName.trim() || undefined,
+          nickname: nickname.trim() || undefined,
+          holderName: holderName.trim() || undefined,
+          kind,
+          currency,
+        }),
       });
       const json = (await res.json()) as { error?: string; message?: string; account?: unknown };
 
@@ -150,6 +159,36 @@ export function ManualAccountForm({
               type="text"
               value={institutionName}
               onChange={(e) => setInstitutionName(e.target.value)}
+              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          {/* Nickname (optional) */}
+          <div>
+            <label htmlFor="manual-nickname" className="block text-sm font-medium text-gray-700">
+              {C.nicknameLabel} <span className="font-normal text-gray-400">{C.nicknameOptional}</span>
+            </label>
+            <input
+              id="manual-nickname"
+              type="text"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder={C.nicknamePlaceholder}
+              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          {/* Account holder (optional) */}
+          <div>
+            <label htmlFor="manual-holder-name" className="block text-sm font-medium text-gray-700">
+              {C.holderNameLabel} <span className="font-normal text-gray-400">{C.holderNameOptional}</span>
+            </label>
+            <input
+              id="manual-holder-name"
+              type="text"
+              value={holderName}
+              onChange={(e) => setHolderName(e.target.value)}
+              placeholder={C.holderNamePlaceholder}
               className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>

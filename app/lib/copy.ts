@@ -124,6 +124,7 @@ export const COPY = {
     errorStatus: "Error",
     rowLastSynced: "Updated {time}", // {time} = relative time (e.g. "just now", "2m ago")
     disconnect: "Disconnect",
+    editButton: "Edit",
   },
   consent: {
     title: "Connect your bank",
@@ -648,6 +649,12 @@ export const COPY = {
     namePlaceholder: "My Apple Card",
     institutionLabel: "Institution",
     institutionOptional: "(optional)",
+    nicknameLabel: "Nickname",
+    nicknamePlaceholder: "My spending card",
+    nicknameOptional: "(optional)",
+    holderNameLabel: "Account holder",
+    holderNamePlaceholder: "Jane Smith",
+    holderNameOptional: "(optional)",
     kindLegend: "Account type",
     kindChecking: "Checking",
     kindSavings: "Savings",
@@ -665,6 +672,21 @@ export const COPY = {
     errorCurrency: "Only USD accounts are supported right now.",
     errorNameRequired: "Account name is required.",
     errorNetwork: "We couldn't add that account just now — try again.",
+  },
+  // Edit account modal — nickname and holder name for both Plaid and manual accounts.
+  editAccount: {
+    title: "Edit account",
+    nicknameLabel: "Nickname",
+    nicknamePlaceholder: "My spending card",
+    nicknameOptional: "(optional)",
+    holderNameLabel: "Account holder",
+    holderNamePlaceholder: "Jane Smith",
+    holderNameOptional: "(optional)",
+    submitCta: "Save",
+    submitCtaLoading: "Saving…",
+    cancelCta: "Cancel",
+    success: "Account updated",
+    errorNetwork: "We couldn't update that account — try again.",
   },
   // WLT-26-1 + WLT-26-2 — Dashboard Intelligence: category spend chart + anomaly panel.
   dashboardIntelligence: {
