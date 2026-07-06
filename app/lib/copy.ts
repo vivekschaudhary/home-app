@@ -788,6 +788,7 @@ export const COPY = {
     back: "Back",
     cancel: "Cancel",
     next: "Next",
+    closeLabel: "Close import wizard",
   },
   csvWizardA11y: {
     stepProgress: "Step {step} of 4",

@@ -353,9 +353,22 @@ export function AccountsClient({
           role="dialog"
           aria-modal="true"
           aria-labelledby="csv-wizard-title"
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-8"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCsvImportAccount(null);
+          }}
         >
-          <div className="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
+          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg bg-white px-6 pb-6 pt-10 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setCsvImportAccount(null)}
+              aria-label={COPY.csvWizard.closeLabel}
+              className="absolute right-4 top-4 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-300"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+              </svg>
+            </button>
             <CsvImportWizard
               accountId={csvImportAccount.id}
               accountCurrency={csvImportAccount.currency}

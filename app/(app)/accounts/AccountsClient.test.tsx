@@ -219,4 +219,19 @@ describe("AccountsClient — CSV import wizard entry point", () => {
     fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.cancel }));
     expect(screen.queryByTestId("csv-wizard")).toBeNull();
   });
+
+  it("closes CsvImportWizard when the X close button is clicked", async () => {
+    fetchConnections.mockResolvedValue([]);
+    fetchManualAccountsMock.mockResolvedValue([MANUAL_ACCOUNT]);
+    triggerRefreshMock.mockResolvedValue(false);
+
+    render(<AccountsClient initialConnections={[]} manualAccountsEnabled={true} />);
+
+    const importBtn = await screen.findByRole("button", { name: COPY.manualAccount.importCta });
+    fireEvent.click(importBtn);
+    expect(screen.getByTestId("csv-wizard")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: COPY.csvWizard.closeLabel }));
+    expect(screen.queryByTestId("csv-wizard")).toBeNull();
+  });
 });
