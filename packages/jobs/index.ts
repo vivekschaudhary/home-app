@@ -7,6 +7,7 @@ import {
   aggregationScheduledRefresh,
   aggregationSettleSweep,
 } from "./aggregation/sync";
+import { debtDetectionDaily } from "./debt/detect";
 import { anomalyScanDaily } from "./recap/anomaly-scan";
 import { netWorthSnapshotDaily } from "./recap/snapshot";
 
@@ -20,4 +21,5 @@ export const functions = [
   aggregationSettleSweep,
   netWorthSnapshotDaily,
   anomalyScanDaily,
+  debtDetectionDaily,
 ];
