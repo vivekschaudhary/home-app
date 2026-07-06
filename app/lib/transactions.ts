@@ -12,6 +12,7 @@ import { effectiveCategory } from "@wealth/core";
 import { readCategoryAssignments } from "@wealth/db/categories";
 import { readSubscriptionFlags } from "@wealth/db/subscriptions";
 import { readFollowupStatuses } from "@wealth/db/followups";
+import { readDebtCandidateKeys } from "@wealth/db/debts";
 import type { LedgerAccountDTO, TransactionRowDTO } from "./transactions-client";
 
 export const PAGE_SIZE = 50; // keeps each keyset query well under the 1000-row cap
@@ -25,6 +26,7 @@ export interface TransactionsPage {
   hasAccount: boolean;
   accounts: LedgerAccountDTO[];
   hasOther: boolean; // WLT-23-2 — the null-category "Other" bucket exists for this user (gates the filter option)
+  debtCandidateKeys: Set<string>; // WLT-28-4 — active auto-detected debt candidates (per-row isDebtCandidate)
 }
 export type TransactionsPageResult = { ok: true; page: TransactionsPage } | { ok: false };
 
@@ -164,12 +166,13 @@ export async function readTransactionsPage(
   // WLT-27-5: when a currency is active, scope the account list to that currency so
   // the account-filter dropdown only shows accounts in the active currency context.
   const accountsQuery = supabase.from("financial_accounts").select("id, name").eq("user_id", userId);
-  const [assignments, accountsRes, otherProbe, subscriptionFlags, followupStatuses] = await Promise.all([
+  const [assignments, accountsRes, otherProbe, subscriptionFlags, followupStatuses, debtCandidateKeys] = await Promise.all([
     readCategoryAssignments(supabase, userId),
     currency ? accountsQuery.eq("currency", currency) : accountsQuery,
     supabase.from("transactions").select("dedup_key").eq("user_id", userId).is("category", null).limit(200),
     readSubscriptionFlags(supabase, userId), // WLT-24-1 — the per-row "subscription" indicator
     readFollowupStatuses(supabase, userId), // WLT-25-1/2 — per-row follow-up state (open/done)
+    readDebtCandidateKeys(supabase, userId), // WLT-28-4 — the per-row "debt candidate" indicator
   ]);
   const accountName = new Map<string, string>();
   for (const a of (accountsRes.data ?? []) as { id: string; name: string }[]) accountName.set(a.id, a.name);
@@ -196,6 +199,7 @@ export async function readTransactionsPage(
     isSubscription: subscriptionFlags.has(r.dedup_key), // WLT-24-1
     followupStatus: followupStatuses.get(r.dedup_key) ?? null, // WLT-25-1/2 — open | done | null
     currency: r.currency || "USD",
+    isDebtCandidate: debtCandidateKeys.has(r.dedup_key), // WLT-28-4
   });
 
   // One keyset chunk starting strictly after `from` — account + search + month
@@ -230,7 +234,7 @@ export async function readTransactionsPage(
     const pageRows = hasMore ? fetched.slice(0, limit) : fetched;
     const last = pageRows[pageRows.length - 1];
     const nextCursor = hasMore && last ? encodeCursor({ occurredOn: last.occurred_on, id: last.id }) : null;
-    return { ok: true, page: { rows: pageRows.map(mapRow), nextCursor, hasAccount, accounts, hasOther } };
+    return { ok: true, page: { rows: pageRows.map(mapRow), nextCursor, hasAccount, accounts, hasOther, debtCandidateKeys } };
   }
 
   // Resolved-category filter → a BOUNDED over-fetch-and-filter keyset scan: read
@@ -270,5 +274,5 @@ export async function readTransactionsPage(
   // Unless the data was exhausted (a filled page or the scan cap → hand back the
   // cursor so Load-more continues), there may be more matches.
   const nextCursor = !exhausted && cursor ? encodeCursor(cursor) : null;
-  return { ok: true, page: { rows: matched, nextCursor, hasAccount, accounts, hasOther } };
+  return { ok: true, page: { rows: matched, nextCursor, hasAccount, accounts, hasOther, debtCandidateKeys } };
 }

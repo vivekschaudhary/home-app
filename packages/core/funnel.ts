@@ -78,6 +78,13 @@ export const FUNNEL_EVENTS = {
   // WLT-26-2 — Dashboard Intelligence: anomaly panel events (anomaly_surfaced is
   // already defined above at WLT-18; these are the two new dashboard-panel events).
   ANOMALY_INVESTIGATED: "anomaly_investigated",
+  // WLT-28 — Debt Tracker: a debt candidate was surfaced in the transaction feed,
+  // dismissed, accepted (debt_created covers both manual + from-candidate), and a
+  // visit to the Debt Tracker page (return-visit / adoption signal).
+  DEBT_CANDIDATE_SURFACED: "debt_candidate_surfaced",
+  DEBT_CANDIDATE_DISMISSED: "debt_candidate_dismissed",
+  DEBT_CREATED: "debt_created",
+  DEBT_TRACKER_VIEWED: "debt_tracker_viewed",
 } as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[keyof typeof FUNNEL_EVENTS];

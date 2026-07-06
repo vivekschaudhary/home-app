@@ -82,6 +82,7 @@ const r = (over: Partial<TransactionRowDTO> & { id: string }): TransactionRowDTO
   isSubscription: false,
   followupStatus: null,
   currency: "USD",
+  isDebtCandidate: false, // WLT-28-4
   ...over,
 });
 

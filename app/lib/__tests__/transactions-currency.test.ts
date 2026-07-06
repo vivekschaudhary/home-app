@@ -100,6 +100,10 @@ vi.mock("@wealth/db/followups", () => ({
   readFollowupStatuses: async () => new Map(),
 }));
 
+vi.mock("@wealth/db/debts", () => ({
+  readDebtCandidateKeys: async () => new Set(),
+}));
+
 const supabaseMock = {
   from: (table: string) => makeBuilder(table),
 };
