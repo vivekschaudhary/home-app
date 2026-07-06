@@ -299,6 +299,76 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
     }
   });
 
+  // ── X close button and backdrop dismiss ─────────────────────────────────────
+  // Guards the fix in dfc79f1: the wizard popup now has an X close button and
+  // backdrop click-to-close. Neither existed before; these ensure they work.
+
+  test("X close button dismisses wizard without navigating away", async ({ page }) => {
+    const db = new Client({ connectionString: DB_URL });
+    await db.connect();
+    try {
+      const u = await db.query("select id from auth.users where email = $1", [userEmail]);
+      const userId = u.rows[0].id;
+
+      await db.query(
+        `insert into financial_accounts
+           (user_id, connection_id, provider_account_id, name, kind, currency)
+         values ($1, null, null, 'Apple Card', 'credit', 'USD')`,
+        [userId],
+      );
+
+      await page.goto("/accounts");
+      await page.getByRole("button", { name: "Import transactions" }).click();
+      await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({
+        timeout: 10_000,
+      });
+
+      // Click the X button (aria-label = "Close import wizard" from COPY.csvWizard.closeLabel).
+      await page.getByRole("button", { name: "Close import wizard" }).click();
+
+      // Wizard unmounts; accounts list is intact.
+      await expect(page.getByRole("heading", { name: "Upload your CSV" })).not.toBeVisible();
+      await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+    } finally {
+      await db.end();
+    }
+  });
+
+  test("clicking backdrop outside the wizard panel dismisses the wizard", async ({ page }) => {
+    const db = new Client({ connectionString: DB_URL });
+    await db.connect();
+    try {
+      const u = await db.query("select id from auth.users where email = $1", [userEmail]);
+      const userId = u.rows[0].id;
+
+      await db.query(
+        `insert into financial_accounts
+           (user_id, connection_id, provider_account_id, name, kind, currency)
+         values ($1, null, null, 'Apple Card', 'credit', 'USD')`,
+        [userId],
+      );
+
+      await page.goto("/accounts");
+      await page.getByRole("button", { name: "Import transactions" }).click();
+      await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({
+        timeout: 10_000,
+      });
+
+      // Click in the top-left corner of the full-screen backdrop (well outside
+      // the max-w-2xl centered panel). The onClick guard checks
+      // e.target === e.currentTarget so only the backdrop layer itself triggers close.
+      await page.locator('[role="dialog"][aria-labelledby="csv-wizard-title"]').click({
+        position: { x: 5, y: 5 },
+      });
+
+      // Wizard unmounts; accounts list is intact.
+      await expect(page.getByRole("heading", { name: "Upload your CSV" })).not.toBeVisible();
+      await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+    } finally {
+      await db.end();
+    }
+  });
+
   // ── Cross-surface: mobile viewport ─────────────────────────────────────────
 
   test("mobile (375 px): Import button and wizard step 1 are reachable and operable", async ({
