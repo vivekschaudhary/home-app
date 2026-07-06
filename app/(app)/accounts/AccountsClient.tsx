@@ -5,6 +5,7 @@ import { usePlaidLink } from "react-plaid-link";
 import { AccountCard, Banner, Button, ConfirmDialog, Toast } from "@wealth/ui";
 import {
   type AggError,
+  type AccountView,
   type ConnectionView,
   type ManualAccountView,
   completeLink,
@@ -18,6 +19,7 @@ import { COPY } from "@/app/lib/copy";
 import { isImporting, statusFor } from "./import-state";
 import { CsvImportWizard } from "./CsvImportWizard";
 import { ManualAccountForm } from "./ManualAccountForm";
+import { EditAccountModal, type EditTarget } from "./EditAccountModal";
 
 function errorCopy(e: AggError): string {
   switch (e) {
@@ -56,6 +58,7 @@ export function AccountsClient({
   const [consentOpen, setConsentOpen] = useState(false);
   const [manualFormOpen, setManualFormOpen] = useState(false);
   const [csvImportAccount, setCsvImportAccount] = useState<ManualAccountView | null>(null);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [linkToken, setLinkToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +209,24 @@ export function AccountsClient({
     }
   }
 
+  function editTargetForPlaid(conn: ConnectionView, a: AccountView): EditTarget {
+    return {
+      id: a.id,
+      displayName: `${conn.institutionName ?? a.name}${a.mask ? ` ····${a.mask}` : ""}`,
+      nickname: a.nickname,
+      holderName: a.holderName,
+    };
+  }
+
+  function editTargetForManual(a: ManualAccountView): EditTarget {
+    return {
+      id: a.id,
+      displayName: a.nickname ?? a.name,
+      nickname: a.nickname,
+      holderName: a.holderName,
+    };
+  }
+
   const hasAccounts = connections.some((c) => c.accounts.length > 0) || connections.length > 0 || manualAccounts.length > 0;
 
   return (
@@ -242,7 +263,7 @@ export function AccountsClient({
                   <AccountCard
                     key={a.id}
                     institutionName={conn.institutionName}
-                    accountName={a.name}
+                    accountName={a.nickname ?? a.name}
                     kind={a.kind}
                     mask={a.mask}
                     balance={a.balanceCurrent}
@@ -256,13 +277,22 @@ export function AccountsClient({
                     }
                     ariaLabel={`${conn.institutionName ?? a.name} ${a.kind}${a.mask ? ` ending in ${a.mask}` : ""} — ${label}${a.balanceCurrent ? `, current balance ${a.balanceCurrent}` : ""}${a.balanceAvailable ? `, available balance ${a.balanceAvailable}` : ""}`}
                     action={
-                      <button
-                        type="button"
-                        onClick={() => setDisconnectTarget(conn)}
-                        className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
-                      >
-                        {COPY.accounts.disconnect}
-                      </button>
+                      <span className="flex gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setEditTarget(editTargetForPlaid(conn, a))}
+                          className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
+                        >
+                          {COPY.accounts.editButton}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDisconnectTarget(conn)}
+                          className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
+                        >
+                          {COPY.accounts.disconnect}
+                        </button>
+                      </span>
                     }
                   />
                 ));
@@ -271,7 +301,7 @@ export function AccountsClient({
                 <AccountCard
                   key={a.id}
                   institutionName={a.institutionName}
-                  accountName={a.name}
+                  accountName={a.nickname ?? a.name}
                   kind={a.kind}
                   mask={null}
                   balance={null}
@@ -281,13 +311,22 @@ export function AccountsClient({
                   lastSyncedLabel={null}
                   ariaLabel={`${a.institutionName ?? a.name} ${a.kind} — manual account`}
                   action={
-                    <button
-                      type="button"
-                      onClick={() => setCsvImportAccount(a)}
-                      className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
-                    >
-                      {COPY.manualAccount.importCta}
-                    </button>
+                    <span className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setEditTarget(editTargetForManual(a))}
+                        className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
+                      >
+                        {COPY.accounts.editButton}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCsvImportAccount(a)}
+                        className="text-xs font-medium text-gray-500 underline hover:text-gray-700"
+                      >
+                        {COPY.manualAccount.importCta}
+                      </button>
+                    </span>
                   }
                 />
               ))}
@@ -345,6 +384,18 @@ export function AccountsClient({
             await refresh();
           }}
           onCancel={() => setManualFormOpen(false)}
+        />
+      ) : null}
+
+      {editTarget ? (
+        <EditAccountModal
+          account={editTarget}
+          onSuccess={async () => {
+            setEditTarget(null);
+            setToast(COPY.editAccount.success);
+            await refresh();
+          }}
+          onCancel={() => setEditTarget(null)}
         />
       ) : null}
 

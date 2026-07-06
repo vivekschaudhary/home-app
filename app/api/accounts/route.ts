@@ -31,7 +31,7 @@ export async function GET() {
   const svc = createServiceSupabase();
   const { data, error } = await svc
     .from("financial_accounts")
-    .select("id, name, kind, currency, institution_name")
+    .select("id, name, kind, currency, institution_name, nickname, holder_name")
     .eq("user_id", userId)
     .is("connection_id", null)
     .is("deleted_at", null)
@@ -43,8 +43,8 @@ export async function GET() {
   }
 
   const accounts = (data ?? []).map((r) => {
-    const row = r as { id: string; name: string; kind: string; currency: string; institution_name: string | null };
-    return { id: row.id, name: row.name, kind: row.kind, currency: row.currency, institutionName: row.institution_name };
+    const row = r as { id: string; name: string; kind: string; currency: string; institution_name: string | null; nickname: string | null; holder_name: string | null };
+    return { id: row.id, name: row.name, kind: row.kind, currency: row.currency, institutionName: row.institution_name, nickname: row.nickname, holderName: row.holder_name };
   });
 
   return Response.json({ accounts });
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "MANUAL_ACCOUNTS_DISABLED" }, { status: 403 });
   }
 
-  let body: { name?: unknown; institutionName?: unknown; kind?: unknown; currency?: unknown };
+  let body: { name?: unknown; institutionName?: unknown; kind?: unknown; currency?: unknown; nickname?: unknown; holderName?: unknown };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -84,6 +84,8 @@ export async function POST(req: Request) {
 
   const name = (body.name as string).trim();
   const institutionName = typeof body.institutionName === "string" ? body.institutionName.trim() || null : null;
+  const nickname = typeof body.nickname === "string" ? body.nickname.trim() || null : null;
+  const holderName = typeof body.holderName === "string" ? body.holderName.trim() || null : null;
   const dbKind = mapKind(body.kind as UserKind);
 
   const svc = createServiceSupabase();
@@ -97,6 +99,8 @@ export async function POST(req: Request) {
       institution_name: institutionName,
       kind: dbKind,
       currency,
+      nickname,
+      holder_name: holderName,
     })
     .select("id, name, kind, currency")
     .single();

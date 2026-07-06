@@ -57,6 +57,8 @@ const CONNECTION: ConnectionView = {
       balanceCurrent: "4210.55",
       balanceAvailable: null,
       balanceUpdatedAt: null,
+      nickname: null,
+      holderName: null,
     },
   ],
 };
@@ -74,6 +76,8 @@ const MANUAL_ACCOUNT: ManualAccountView = {
   kind: "credit",
   currency: "USD",
   institutionName: "Apple",
+  nickname: null,
+  holderName: null,
 };
 
 describe("AccountsClient — reconcile on mount (#36 regression)", () => {
