@@ -23,8 +23,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
 
-  const nickname = typeof body.nickname === "string" ? body.nickname.trim() || null : null;
-  const holderName = typeof body.holderName === "string" ? body.holderName.trim() || null : null;
+  // Only include fields that were explicitly sent — absent fields must not be written as NULL.
+  const updates: { nickname?: string | null; holder_name?: string | null } = {};
+  if ("nickname" in body) {
+    updates.nickname = typeof body.nickname === "string" ? body.nickname.trim() || null : null;
+  }
+  if ("holderName" in body) {
+    updates.holder_name = typeof body.holderName === "string" ? body.holderName.trim() || null : null;
+  }
+  if (Object.keys(updates).length === 0) return Response.json({ ok: true });
 
   const svc = createServiceSupabase();
 
@@ -41,7 +48,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const { error } = await svc
     .from("financial_accounts")
-    .update({ nickname, holder_name: holderName })
+    .update(updates)
     .eq("id", accountId)
     .eq("user_id", userId);
 

@@ -1,13 +1,14 @@
 // PATCH /api/accounts/[id] — unit tests for nickname + holder_name update.
-// regression: false  e2e: false
+// regression: true  e2e: false
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH } from "./route";
 
-const { mockGetAal2UserId, mockMaybeSingle, mockUpdate } = vi.hoisted(() => ({
+const { mockGetAal2UserId, mockMaybeSingle, mockUpdate, mockUpdateCall } = vi.hoisted(() => ({
   mockGetAal2UserId: vi.fn(),
   mockMaybeSingle: vi.fn(),
   mockUpdate: vi.fn(),
+  mockUpdateCall: vi.fn(),
 }));
 
 vi.mock("@vc1023/passkey-2fa", () => ({
@@ -21,11 +22,14 @@ vi.mock("@vc1023/passkey-2fa", () => ({
           }),
         }),
       }),
-      update: () => ({
-        eq: () => ({
-          eq: mockUpdate,
-        }),
-      }),
+      update: (payload: unknown) => {
+        mockUpdateCall(payload);
+        return {
+          eq: () => ({
+            eq: mockUpdate,
+          }),
+        };
+      },
     }),
   }),
 }));
@@ -109,5 +113,36 @@ describe("PATCH /api/accounts/[id]", () => {
       { params: PARAMS },
     );
     expect(res.status).toBe(500);
+  });
+
+  // regression: PATCH must not nullify fields that are absent from the request body
+  it("does not touch holder_name when only nickname is sent", async () => {
+    mockGetAal2UserId.mockResolvedValue("user-1");
+    mockMaybeSingle.mockResolvedValue({ data: { id: "00000000-0000-0000-0000-000000000001", user_id: "user-1" }, error: null });
+    mockUpdate.mockResolvedValue({ error: null });
+    const res = await PATCH(
+      makeReq("00000000-0000-0000-0000-000000000001", { nickname: "New name" }),
+      { params: PARAMS },
+    );
+    expect(res.status).toBe(200);
+    expect(mockUpdateCall).toHaveBeenCalledOnce();
+    const payload = mockUpdateCall.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).toHaveProperty("nickname", "New name");
+    expect(payload).not.toHaveProperty("holder_name");
+  });
+
+  it("does not touch nickname when only holderName is sent", async () => {
+    mockGetAal2UserId.mockResolvedValue("user-1");
+    mockMaybeSingle.mockResolvedValue({ data: { id: "00000000-0000-0000-0000-000000000001", user_id: "user-1" }, error: null });
+    mockUpdate.mockResolvedValue({ error: null });
+    const res = await PATCH(
+      makeReq("00000000-0000-0000-0000-000000000001", { holderName: "Jane Smith" }),
+      { params: PARAMS },
+    );
+    expect(res.status).toBe(200);
+    expect(mockUpdateCall).toHaveBeenCalledOnce();
+    const payload = mockUpdateCall.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).toHaveProperty("holder_name", "Jane Smith");
+    expect(payload).not.toHaveProperty("nickname");
   });
 });
