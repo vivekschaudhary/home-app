@@ -1179,3 +1179,147 @@ suite("transaction_flags RLS (WLT-24-1 / WLT-24-2 / WLT-25-1): owner CRUD + dism
     }
   });
 });
+
+// Debt flag type constraint (WLT-28-1 AC-8): migration 0022 widens
+// transaction_flags.flag_type to admit 'debt'. A row with flag_type='debt' must
+// insert without a constraint violation; an invalid type must be rejected.
+// regression: false, e2e: false
+suite("transaction_flags debt flag constraint (WLT-28-1 AC-8)", () => {
+  let client: Client;
+  beforeAll(async () => {
+    client = new Client({ connectionString: DB_URL });
+    await client.connect();
+  });
+  afterAll(async () => {
+    await client?.end();
+  });
+
+  it("accepts flag_type='debt'; rejects flag_type='invalid_type'", async () => {
+    await client.query("begin");
+    try {
+      await client.query("insert into auth.users (id) values ($1) on conflict do nothing", [USER_A]);
+      await client.query(
+        "insert into transaction_flags (user_id, dedup_key, flag_type, source) values ($1,'txn-debt-constraint','debt','auto')",
+        [USER_A],
+      );
+      const r = await client.query(
+        "select count(*)::int as n from transaction_flags where user_id=$1 and dedup_key='txn-debt-constraint' and flag_type='debt'",
+        [USER_A],
+      );
+      expect(r.rows[0].n).toBe(1);
+      await expect(
+        client.query(
+          "insert into transaction_flags (user_id, dedup_key, flag_type, source) values ($1,'txn-invalid','invalid_type','user')",
+          [USER_A],
+        ),
+      ).rejects.toThrow();
+    } finally {
+      await client.query("rollback");
+    }
+  });
+});
+
+// Debts table RLS + source_flag_id FK semantics (WLT-28-1 AC-9 / AC-10 / AC-11).
+// AC-9: owner sees own debt; cross-tenant sees none (debts_select_own policy).
+// AC-10: deleting the source transaction_flag sets source_flag_id=NULL on the debt
+//        (ON DELETE SET NULL — the debt outlives its detection origin).
+// AC-11: service-role insert + verify + hard-delete; no residual rows (e2e: true).
+suite("debts RLS + source_flag_id ON DELETE SET NULL (WLT-28-1 AC-9/AC-10/AC-11)", () => {
+  let client: Client;
+  beforeAll(async () => {
+    client = new Client({ connectionString: DB_URL });
+    await client.connect();
+  });
+  afterAll(async () => {
+    await client?.end();
+  });
+
+  async function asUser(uid: string, sql: string, params: unknown[] = []) {
+    await client.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ sub: uid, role: "authenticated" }),
+    ]);
+    await client.query("set local role authenticated");
+    await client.query("savepoint asuser_sp");
+    try {
+      const res = await client.query(sql, params);
+      await client.query("release savepoint asuser_sp");
+      await client.query("reset role");
+      return res;
+    } catch (e) {
+      await client.query("rollback to savepoint asuser_sp");
+      await client.query("reset role");
+      throw e;
+    }
+  }
+
+  // AC-9 (regression: false, e2e: false)
+  it("owner SELECTs their own debt; another tenant sees none (AC-9)", async () => {
+    await client.query("begin");
+    try {
+      await client.query("insert into auth.users (id) values ($1),($2) on conflict do nothing", [USER_A, USER_B]);
+      const ins = await client.query(
+        `insert into debts (user_id, name, principal, annual_rate, term_months, start_date)
+         values ($1,'Car Loan',15000.00,0.059500,60,'2024-01-01') returning id`,
+        [USER_A],
+      );
+      const debtId = ins.rows[0].id as string;
+
+      const owner = await asUser(USER_A, "select count(*)::int as n from debts where id=$1", [debtId]);
+      expect(owner.rows[0].n).toBe(1);
+
+      const other = await asUser(USER_B, "select count(*)::int as n from debts where id=$1", [debtId]);
+      expect(other.rows[0].n).toBe(0);
+    } finally {
+      await client.query("rollback");
+    }
+  });
+
+  // AC-10 (regression: false, e2e: false)
+  it("deleting the source transaction_flag nulls source_flag_id on the debt (AC-10)", async () => {
+    await client.query("begin");
+    try {
+      await client.query("insert into auth.users (id) values ($1) on conflict do nothing", [USER_A]);
+      const flagIns = await client.query(
+        "insert into transaction_flags (user_id, dedup_key, flag_type, source) values ($1,'txn-debt-ac10','debt','auto') returning id",
+        [USER_A],
+      );
+      const flagId = flagIns.rows[0].id as string;
+
+      const debtIns = await client.query(
+        `insert into debts (user_id, name, principal, annual_rate, term_months, start_date, source_flag_id)
+         values ($1,'BNPL Klarna',200.00,0,3,'2026-06-01',$2) returning id`,
+        [USER_A, flagId],
+      );
+      const debtId = debtIns.rows[0].id as string;
+
+      const before = await client.query("select source_flag_id from debts where id=$1", [debtId]);
+      expect(before.rows[0].source_flag_id).toBe(flagId);
+
+      await client.query("delete from transaction_flags where id=$1", [flagId]);
+
+      const after = await client.query("select id, source_flag_id from debts where id=$1", [debtId]);
+      expect(after.rows).toHaveLength(1);
+      expect(after.rows[0].source_flag_id).toBeNull();
+    } finally {
+      await client.query("rollback");
+    }
+  });
+
+  // AC-11 (e2e: true): service-role insert + verify + explicit hard-delete cleanup.
+  it("service-role insert + verify + hard-delete leaves no residual rows (AC-11, e2e: true)", async () => {
+    await client.query("insert into auth.users (id) values ($1) on conflict do nothing", [USER_A]);
+    const ins = await client.query(
+      `insert into debts (user_id, name, principal, annual_rate, term_months, start_date)
+       values ($1,'E2E Test Debt',5000.00,0.049900,36,'2026-01-01') returning id`,
+      [USER_A],
+    );
+    const debtId = ins.rows[0].id as string;
+
+    const verify = await client.query("select count(*)::int as n from debts where id=$1", [debtId]);
+    expect(verify.rows[0].n).toBe(1);
+
+    await client.query("delete from debts where id=$1", [debtId]);
+    const cleanup = await client.query("select count(*)::int as n from debts where id=$1", [debtId]);
+    expect(cleanup.rows[0].n).toBe(0);
+  });
+});
