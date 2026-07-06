@@ -11,3 +11,5 @@ export * from "./budget";
 export * from "./categories";
 export * from "./subscriptions";
 export * from "./dashboard-spend";
+export * from "./debt-detection";
+export * from "./debt";
