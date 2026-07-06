@@ -97,17 +97,15 @@ export function ManualAccountForm({
     }
   }
 
-  if (success) {
-    return (
-      <div role="status" aria-live="polite" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        {C.success}
-      </div>
-    );
-  }
-
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="manual-account-form-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+        {success ? (
+          <div role="status" aria-live="polite" className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            {C.success}
+          </div>
+        ) : (
+        <>
         <h2 id="manual-account-form-title" className="text-lg font-semibold text-gray-900">
           {C.formTitle}
         </h2>
@@ -231,6 +229,8 @@ export function ManualAccountForm({
             </button>
           </div>
         </form>
+        </>
+        )}
       </div>
     </div>
   );
