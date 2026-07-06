@@ -13,11 +13,11 @@ const C = COPY.manualAccount;
 type UserKind = "checking" | "savings" | "credit" | "investment" | "other";
 
 const KIND_OPTIONS: { value: UserKind; label: string }[] = [
-  { value: "checking", label: "Checking" },
-  { value: "savings", label: "Savings" },
-  { value: "credit", label: "Credit card" },
-  { value: "investment", label: "Investment" },
-  { value: "other", label: "Other" },
+  { value: "checking", label: C.kindChecking },
+  { value: "savings", label: C.kindSavings },
+  { value: "credit", label: C.kindCredit },
+  { value: "investment", label: C.kindInvestment },
+  { value: "other", label: C.kindOther },
 ];
 
 // USD always allowed; non-USD listed for when MULTI_CURRENCY_ACCOUNTS_ENABLED is on.
@@ -145,7 +145,7 @@ export function ManualAccountForm({
           {/* Institution name (optional) */}
           <div>
             <label htmlFor="manual-institution" className="block text-sm font-medium text-gray-700">
-              {C.institutionLabel} <span className="font-normal text-gray-400">(optional)</span>
+              {C.institutionLabel} <span className="font-normal text-gray-400">{C.institutionOptional}</span>
             </label>
             <input
               id="manual-institution"
