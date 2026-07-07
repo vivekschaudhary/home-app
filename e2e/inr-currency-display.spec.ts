@@ -16,6 +16,7 @@
 
 import { type BrowserContext, type CDPSession, type Page, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "@/app/lib/copy";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const DB_URL = process.env.SUPABASE_DB_URL as string;
@@ -42,11 +43,11 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 }
 
@@ -97,9 +98,9 @@ test.describe("INR currency display regressions", () => {
 
       // Navigate to the INR currency view.
       await page.goto("/transactions?currency=INR");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
 
-      const table = page.getByRole("table", { name: "Your transactions" });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
 
       // The INR transaction's merchant should be visible.
       await expect(table.getByText("Chai Wala")).toBeVisible({ timeout: 10_000 });
@@ -173,15 +174,15 @@ test.describe("INR currency display regressions", () => {
 
       // ── Start on the USD view (default) ──────────────────────────────────────
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
 
-      const table = page.getByRole("table", { name: "Your transactions" });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
       // USD merchant visible; INR merchant not in USD view.
       await expect(table.getByText("USD Merchant")).toBeVisible({ timeout: 10_000 });
       await expect(table.getByText("INR Merchant")).toHaveCount(0);
 
       // ── Switch to INR via the RegionSwitcher ─────────────────────────────────
-      const switcher = page.getByLabel("Switch currency view");
+      const switcher = page.getByLabel(COPY.regionSwitcher.ariaLabel);
       await expect(switcher).toBeVisible();
       await switcher.selectOption("INR");
       await expect(page).toHaveURL(/[?&]currency=INR/, { timeout: 10_000 });
@@ -252,12 +253,12 @@ test.describe("INR currency display regressions", () => {
 
       // Start on USD view — USD transaction visible.
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const table = page.getByRole("table", { name: "Your transactions" });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
       await expect(table.getByText("USD Solo Shop")).toBeVisible({ timeout: 10_000 });
 
       // Switch to INR — no INR transactions; the USD row must NOT appear (no stale state).
-      await page.getByLabel("Switch currency view").selectOption("INR");
+      await page.getByLabel(COPY.regionSwitcher.ariaLabel).selectOption("INR");
       await expect(page).toHaveURL(/[?&]currency=INR/, { timeout: 10_000 });
       await expect(table.getByText("USD Solo Shop")).toHaveCount(0, { timeout: 10_000 });
     } finally {

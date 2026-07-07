@@ -1,4 +1,4 @@
-// WLT-27-4 regression guard — "Import transactions" entry point on /accounts.
+// WLT-27-4 regression guard — COPY.manualAccount.importCta entry point on /accounts.
 //
 // Prior to the fix, AccountsClient never wired up CsvImportWizard: the Import
 // button was absent from manual account cards so there was no way to reach the
@@ -6,7 +6,7 @@
 //
 // Per-surface vertical: real passkey AAL2 auth → requireAal2() gate →
 // RSC AccountsPage → AccountsClient hydrates + fetches manual accounts
-// (GET /api/accounts, connection_id IS NULL) → renders "Import transactions"
+// (GET /api/accounts, connection_id IS NULL) → renders COPY.manualAccount.importCta
 // button on each card → click mounts CsvImportWizard.
 //
 // Gate: E2E_PASSKEY=1 + SUPABASE_DB_URL (real Supabase project required).
@@ -15,6 +15,7 @@
 
 import { type CDPSession, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "@/app/lib/copy";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const DB_URL = process.env.SUPABASE_DB_URL;
@@ -49,13 +50,13 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
 
     // Real AAL2 sign-up — satisfies [per-surface-vertical-test].
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(userEmail);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(userEmail);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
     await expect(
-      page.getByRole("heading", { name: "Secure your account with a passkey" }),
+      page.getByRole("heading", { name: COPY.mfaEnroll.title }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
   });
 
@@ -75,7 +76,7 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
   // ── Per-surface vertical ─────────────────────────────────────────────────────
   // Real auth → requireAal2 → RSC AccountsPage → AccountsClient hydrates →
   // GET /api/accounts (connection_id IS NULL) returns the manual account →
-  // "Import transactions" button renders. This is the direct regression guard
+  // COPY.manualAccount.importCta button renders. This is the direct regression guard
   // for the WLT-27-4 fix.
   test("manual account card renders 'Import transactions' button on /accounts", async ({
     page,
@@ -97,7 +98,7 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       await expect(page.getByText("Apple Card")).toBeVisible({ timeout: 15_000 });
 
       // Core regression guard: button was absent before the fix.
-      await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toBeVisible();
     } finally {
       await db.end();
     }
@@ -121,14 +122,14 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
 
       await page.goto("/accounts");
       await expect(
-        page.getByRole("button", { name: "Import transactions" }),
+        page.getByRole("button", { name: COPY.manualAccount.importCta }),
       ).toBeVisible({ timeout: 15_000 });
 
-      await page.getByRole("button", { name: "Import transactions" }).click();
+      await page.getByRole("button", { name: COPY.manualAccount.importCta }).click();
 
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible();
-      await expect(page.getByText("Step 1 of 4")).toBeVisible();
-      await expect(page.getByText("Maximum 10,000 rows per import.")).toBeVisible();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible();
+      await expect(page.getByText(COPY.csvWizard.stepIndicator.replace("{step}", "1"))).toBeVisible();
+      await expect(page.getByText(COPY.csvWizard.rowCapNotice)).toBeVisible();
     } finally {
       await db.end();
     }
@@ -151,16 +152,16 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       );
 
       await page.goto("/accounts");
-      await page.getByRole("button", { name: "Import transactions" }).click();
+      await page.getByRole("button", { name: COPY.manualAccount.importCta }).click();
       await expect(
-        page.getByRole("heading", { name: "Upload your CSV" }),
+        page.getByRole("heading", { name: COPY.csvWizard.step1Title }),
       ).toBeVisible({ timeout: 10_000 });
 
-      await page.getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: COPY.csvWizard.cancel }).click();
 
       // Wizard unmounts; accounts list is intact.
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).not.toBeVisible();
-      await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).not.toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toBeVisible();
     } finally {
       await db.end();
     }
@@ -204,33 +205,33 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
     });
 
     await page.goto("/accounts");
-    await page.getByRole("button", { name: "Import transactions" }).click();
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: COPY.manualAccount.importCta }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({ timeout: 10_000 });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 2 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "2") }).click();
 
     await expect(
-      page.getByText("2 transactions imported, 0 already seen."),
+      page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "2").replace("{superseded}", "0")),
     ).toBeVisible({ timeout: 10_000 });
 
     // Verify wizard routed to the real account UUID.
     expect(interceptedAccountId).toBe(accountId);
 
     // Done → wizard dismissed, accounts list still visible.
-    await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).not.toBeVisible();
-    await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.doneCta }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).not.toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toBeVisible();
   });
 
   // ── Edge case: Plaid accounts do NOT show Import button ─────────────────────
@@ -261,8 +262,8 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       await page.goto("/accounts");
       await expect(page.getByText("Everyday Checking")).toBeVisible({ timeout: 15_000 });
 
-      // Connected accounts have "Disconnect", not "Import transactions".
-      await expect(page.getByRole("button", { name: "Import transactions" })).toHaveCount(0);
+      // Connected accounts have "Disconnect", not COPY.manualAccount.importCta.
+      await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toHaveCount(0);
     } finally {
       await db.end();
     }
@@ -293,7 +294,7 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       await expect(page.getByText("Savings Account")).toBeVisible();
 
       // One import button per manual account.
-      await expect(page.getByRole("button", { name: "Import transactions" })).toHaveCount(2);
+      await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toHaveCount(2);
     } finally {
       await db.end();
     }
@@ -318,17 +319,17 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       );
 
       await page.goto("/accounts");
-      await page.getByRole("button", { name: "Import transactions" }).click();
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({
+      await page.getByRole("button", { name: COPY.manualAccount.importCta }).click();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({
         timeout: 10_000,
       });
 
-      // Click the X button (aria-label = "Close import wizard" from COPY.csvWizard.closeLabel).
-      await page.getByRole("button", { name: "Close import wizard" }).click();
+      // Click the X button (aria-label = COPY.csvWizard.closeLabel from COPY.csvWizard.closeLabel).
+      await page.getByRole("button", { name: COPY.csvWizard.closeLabel }).click();
 
       // Wizard unmounts; accounts list is intact.
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).not.toBeVisible();
-      await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).not.toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toBeVisible();
     } finally {
       await db.end();
     }
@@ -349,8 +350,8 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       );
 
       await page.goto("/accounts");
-      await page.getByRole("button", { name: "Import transactions" }).click();
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({
+      await page.getByRole("button", { name: COPY.manualAccount.importCta }).click();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({
         timeout: 10_000,
       });
 
@@ -362,8 +363,8 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       });
 
       // Wizard unmounts; accounts list is intact.
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).not.toBeVisible();
-      await expect(page.getByRole("button", { name: "Import transactions" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).not.toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.manualAccount.importCta })).toBeVisible();
     } finally {
       await db.end();
     }
@@ -390,20 +391,20 @@ test.describe("accounts page — Import transactions entry point (WLT-27-4 regre
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto("/accounts");
       await expect(
-        page.getByRole("button", { name: "Import transactions" }),
+        page.getByRole("button", { name: COPY.manualAccount.importCta }),
       ).toBeVisible({ timeout: 15_000 });
 
-      await page.getByRole("button", { name: "Import transactions" }).click();
-      await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible();
+      await page.getByRole("button", { name: COPY.manualAccount.importCta }).click();
+      await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible();
 
       // File upload works at mobile width.
-      await page.getByLabel("Select a CSV file").setInputFiles({
+      await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
         name: "transactions.csv",
         mimeType: "text/csv",
         buffer: Buffer.from(SIMPLE_CSV),
       });
-      await expect(page.getByText("2 rows found")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+      await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "2"))).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeEnabled();
     } finally {
       await db.end();
     }

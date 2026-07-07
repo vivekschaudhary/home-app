@@ -2,6 +2,7 @@ import { type BrowserContext, type CDPSession, type Page, expect, test } from "@
 import { Client } from "pg";
 import { createServiceSupabase } from "@vc1023/passkey-2fa";
 import { applyAllRulesForUser } from "@wealth/db/categories";
+import { COPY } from "@/app/lib/copy";
 
 // WLT-23-1 — the Transactions ledger, REAL-PATH (the
 // [real-path-integration-coverage] mandate; AC7 owner isolation). Drives the
@@ -40,11 +41,11 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 }
 
@@ -146,10 +147,10 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
 
       // Real read path: /transactions RSC under the authenticated session.
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Everything across your accounts, newest first.")).toBeVisible();
-      const table = page.getByRole("table", { name: "Your transactions" });
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible();
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.transactions.subtitle)).toBeVisible();
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible();
       await expect(table.getByText("Checking Deposit")).toBeVisible();
       await expect(table.getByText("User One Merchant 102")).toBeVisible();
       await expect(table.getByText("User One Merchant 054")).toBeVisible();
@@ -158,20 +159,20 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       // owner's filter options stay owner-scoped.
       await expect(table.getByText("Ledger Checking")).toBeVisible();
       await expect(table.getByText("Travel Card")).toBeVisible();
-      await expect(page.getByLabel("Filter by account")).toContainText("Ledger Checking");
-      await expect(page.getByLabel("Filter by account")).toContainText("Travel Card");
-      await expect(page.getByLabel("Filter by category")).toContainText("Rent");
+      await expect(page.getByLabel(COPY.transactionsA11y.accountFilter)).toContainText("Ledger Checking");
+      await expect(page.getByLabel(COPY.transactionsA11y.accountFilter)).toContainText("Travel Card");
+      await expect(page.getByLabel(COPY.transactionsA11y.categoryFilter)).toContainText("Rent");
 
       // Account filter → only the selected account's rows survive the real read.
-      await page.getByLabel("Filter by account").selectOption(cardId);
+      await page.getByLabel(COPY.transactionsA11y.accountFilter).selectOption(cardId);
       await expect(table.getByText("Checking Deposit")).toHaveCount(0);
       await expect(table.getByText("Ledger Checking")).toHaveCount(0);
       await expect(table.getByText("Travel Card")).toBeVisible();
 
       // Compose with the MOVED category: the resolved-category filter must surface
       // the reassigned rows and hide the unchanged FOOD_AND_DRINK rows.
-      await page.getByLabel("Filter by category").selectOption("Rent");
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Rent");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible({ timeout: 15_000 });
       await expect(table.getByText("User One Merchant 101")).toBeVisible();
       await expect(table.getByText("User One Merchant 003")).toBeVisible();
       await expect(table.getByText("User One Merchant 001")).toHaveCount(0);
@@ -179,12 +180,12 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
 
       // Filtered page-boundary guardrail: page 2 must surface the one missing row
       // exactly once, without dropping/duplicating the boundary row.
-      await page.getByRole("button", { name: "Load more transactions" }).click();
-      await expect(page.getByText(`Showing ${PAGE_SIZE + 1} transactions`)).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.transactionsA11y.loadMore }).click();
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE + 1}`))).toBeVisible({ timeout: 15_000 });
       await expect(table.getByText("User One Merchant 001")).toBeVisible();
       await expect(table.getByText("User One Merchant 003")).toHaveCount(1);
-      await expect(page.getByText("You're all caught up — that's everything.")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Load more transactions" })).toHaveCount(0);
+      await expect(page.getByText(COPY.transactions.endOfList)).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.transactionsA11y.loadMore })).toHaveCount(0);
 
       // Second user: same surface, but only their own filter options + filtered row
       // can render.
@@ -231,20 +232,20 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
 
       await otherPage.goto("/transactions");
-      await expect(otherPage.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const otherTable = otherPage.getByRole("table", { name: "Your transactions" });
-      await expect(otherPage.getByText("Showing 1 transactions")).toBeVisible();
+      await expect(otherPage.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const otherTable = otherPage.getByRole("table", { name: COPY.transactionsA11y.list });
+      await expect(otherPage.getByText(COPY.transactions.resultCount.replace("{count}", "1"))).toBeVisible();
       await expect(otherTable.getByText("Other User Merchant")).toBeVisible();
       await expect(otherTable.getByText("Other User Checking")).toBeVisible();
-      await expect(otherPage.getByLabel("Filter by account")).toContainText("Other User Checking");
-      await expect(otherPage.getByLabel("Filter by account")).not.toContainText("Ledger Checking");
-      await expect(otherPage.getByLabel("Filter by account")).not.toContainText("Travel Card");
-      await expect(otherPage.getByLabel("Filter by category")).toContainText("Travel");
-      await expect(otherPage.getByLabel("Filter by category")).not.toContainText("Rent");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.accountFilter)).toContainText("Other User Checking");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.accountFilter)).not.toContainText("Ledger Checking");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.accountFilter)).not.toContainText("Travel Card");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.categoryFilter)).toContainText("Travel");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.categoryFilter)).not.toContainText("Rent");
 
-      await otherPage.getByLabel("Filter by account").selectOption(otherAccountId);
-      await otherPage.getByLabel("Filter by category").selectOption("Travel");
-      await expect(otherPage.getByText("Showing 1 transactions")).toBeVisible({ timeout: 15_000 });
+      await otherPage.getByLabel(COPY.transactionsA11y.accountFilter).selectOption(otherAccountId);
+      await otherPage.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Travel");
+      await expect(otherPage.getByText(COPY.transactions.resultCount.replace("{count}", "1"))).toBeVisible({ timeout: 15_000 });
       await expect(otherTable.getByText("Other User Merchant")).toBeVisible();
       await expect(otherTable.getByText("User One Merchant 101")).toHaveCount(0);
       await expect(otherTable.getByText("User One Merchant 001")).toHaveCount(0);
@@ -319,13 +320,13 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
 
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const table = page.getByRole("table", { name: "Your transactions" });
-      await expect(page.getByLabel("Filter by category")).toContainText("Shopping");
-      await expect(page.getByLabel("Filter by category")).toContainText("Rent");
-      await expect(page.getByLabel("Filter by category")).toContainText("Utilities");
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
+      await expect(page.getByLabel(COPY.transactionsA11y.categoryFilter)).toContainText("Shopping");
+      await expect(page.getByLabel(COPY.transactionsA11y.categoryFilter)).toContainText("Rent");
+      await expect(page.getByLabel(COPY.transactionsA11y.categoryFilter)).toContainText("Utilities");
 
-      await page.getByLabel("Filter by category").selectOption("Shopping");
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Shopping");
       const newestShopping = page.getByRole("button", {
         name: /Change the category of Rule Hardware \(\$1,001\.00\).*Shopping/i,
       });
@@ -338,40 +339,40 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       const oldestRent = page.getByRole("button", {
         name: /Change the category of Rule Hardware \(\$1\.00\).*Rent/i,
       });
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible({ timeout: 15_000 });
 
       await newestShopping.click();
       await page.getByRole("button", { name: /^Rent$/ }).click();
-      await expect(page.getByText("Moved to Rent")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.transactions.recatSaved.replace("{category}", "Rent"))).toBeVisible({ timeout: 15_000 });
       await expect(newestShopping).toHaveCount(0);
       await expect(secondNewestShopping).toBeVisible();
 
-      await page.getByLabel("Filter by category").selectOption("Rent");
-      await expect(page.getByText("Showing 1 transactions")).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Rent");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", "1"))).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: /Change the category of Rule Hardware \(\$1,001\.00\).*Rent/i })).toBeVisible();
       await expect(page.getByRole("button", { name: /Change the category of Rule Hardware \(\$1,000\.00\).*Utilities/i })).toHaveCount(0);
 
-      await page.getByLabel("Filter by category").selectOption("Shopping");
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Shopping");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible({ timeout: 15_000 });
       await secondNewestShopping.click();
-      await page.getByLabel("Always categorize Rule Hardware this way").check();
+      await page.getByLabel(COPY.budgetRemember.rememberLabel.replace("{merchant}", "Rule Hardware")).check();
       await page.getByRole("button", { name: /^Utilities$/ }).click();
-      await expect(page.getByText("Now categorizing Rule Hardware as Utilities — updated 1001 transactions")).toBeVisible({
+      await expect(page.getByText(COPY.budgetRemember.successMany.replace("{merchant}", "Rule Hardware").replace("{category}", "Utilities").replace("{count}", "1001"))).toBeVisible({
         timeout: 15_000,
       });
-      await expect(page.getByText("No transactions match these filters.")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.transactions.emptyFiltered)).toBeVisible({ timeout: 15_000 });
 
-      await page.getByLabel("Filter by category").selectOption("Utilities");
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Utilities");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: /Change the category of Rule Hardware \(\$1,001\.00\).*Utilities/i })).toBeVisible();
       await expect(page.getByRole("button", { name: /Change the category of Rule Hardware \(\$1,000\.00\).*Utilities/i })).toBeVisible();
       for (let i = 0; i < 25; i += 1) {
         if ((await oldestUtilities.count()) > 0) break;
-        await page.getByRole("button", { name: "Load more transactions" }).click();
+        await page.getByRole("button", { name: COPY.transactionsA11y.loadMore }).click();
       }
-      await expect(page.getByText("Showing 1001 transactions")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", "1001"))).toBeVisible({ timeout: 15_000 });
       await expect(oldestUtilities).toBeVisible();
-      await expect(page.getByText("You're all caught up — that's everything.")).toBeVisible();
+      await expect(page.getByText(COPY.transactions.endOfList)).toBeVisible();
 
       const rememberedAssignments = await db.query(
         `select count(*)::int as count
@@ -393,7 +394,7 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
 
       await oldestUtilities.click();
       await page.getByRole("button", { name: /^Rent$/ }).click();
-      await expect(page.getByText("Moved to Rent")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.transactions.recatSaved.replace("{category}", "Rent"))).toBeVisible({ timeout: 15_000 });
       await expect(oldestUtilities).toHaveCount(0);
 
       await db.query(
@@ -418,13 +419,13 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
         { dedup_key: "e2e-ledger-recat-new", assigned_by: "rule", category_id: utilitiesCategoryId },
       ]);
 
-      await page.getByLabel("Filter by category").selectOption("Rent");
-      await expect(page.getByText("Showing 1 transactions")).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Rent");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", "1"))).toBeVisible({ timeout: 15_000 });
       await expect(oldestRent).toBeVisible();
       await expect(page.getByRole("button", { name: /Change the category of Rule Hardware \(\$1,000\.00\).*Utilities/i })).toHaveCount(0);
 
-      await page.getByLabel("Filter by category").selectOption("Utilities");
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Utilities");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: /Change the category of Rule Hardware \(\$77\.00\).*Utilities/i })).toBeVisible();
       await expect(oldestRent).toHaveCount(0);
 
@@ -457,21 +458,21 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
 
       await otherPage.goto("/transactions");
-      await expect(otherPage.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const otherTable = otherPage.getByRole("table", { name: "Your transactions" });
-      await expect(otherPage.getByText("Showing 1 transactions")).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const otherTable = otherPage.getByRole("table", { name: COPY.transactionsA11y.list });
+      await expect(otherPage.getByText(COPY.transactions.resultCount.replace("{count}", "1"))).toBeVisible({ timeout: 15_000 });
       await expect(otherTable.getByText("Rule Hardware")).toBeVisible();
       await expect(otherTable.getByText("Recat Checking")).toHaveCount(0);
       await expect(otherTable.getByText("Other Recat Checking")).toBeVisible();
-      await expect(otherPage.getByLabel("Filter by category")).toContainText("Travel");
-      await expect(otherPage.getByLabel("Filter by category")).not.toContainText("Rent");
-      await expect(otherPage.getByLabel("Filter by category")).not.toContainText("Utilities");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.categoryFilter)).toContainText("Travel");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.categoryFilter)).not.toContainText("Rent");
+      await expect(otherPage.getByLabel(COPY.transactionsA11y.categoryFilter)).not.toContainText("Utilities");
 
       await otherPage.getByRole("button", { name: /Change the category of Rule Hardware \(\$88\.00\).*Shopping/i }).click();
       await expect(otherPage.getByRole("button", { name: /^Rent$/ })).toHaveCount(0);
       await expect(otherPage.getByRole("button", { name: /^Utilities$/ })).toHaveCount(0);
       await otherPage.getByRole("button", { name: /^Travel$/ }).click();
-      await expect(otherPage.getByText("Moved to Travel")).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByText(COPY.transactions.recatSaved.replace("{category}", "Travel"))).toBeVisible({ timeout: 15_000 });
 
       const otherAssignments = await db.query(
         "select dedup_key, assigned_by, category_id from transaction_categories where user_id = $1 and dedup_key = 'e2e-ledger-recat-other'",
@@ -482,13 +483,13 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       ]);
 
       await page.goto("/transactions");
-      await expect(page.getByLabel("Filter by category")).not.toContainText("Travel");
-      await page.getByLabel("Filter by category").selectOption("Utilities");
-      await expect(page.getByText(`Showing ${PAGE_SIZE} transactions`)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByLabel(COPY.transactionsA11y.categoryFilter)).not.toContainText("Travel");
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Utilities");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", `${PAGE_SIZE}`))).toBeVisible({ timeout: 15_000 });
       await expect(table.getByText("Other Recat Checking")).toHaveCount(0);
       await expect(table.getByText("$88.00")).toHaveCount(0);
-      await page.getByLabel("Filter by category").selectOption("Rent");
-      await expect(page.getByText("Showing 1 transactions")).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.transactionsA11y.categoryFilter).selectOption("Rent");
+      await expect(page.getByText(COPY.transactions.resultCount.replace("{count}", "1"))).toBeVisible({ timeout: 15_000 });
       await expect(table.getByText("Other user recat")).toHaveCount(0);
     } finally {
       await otherContext?.close();
@@ -533,12 +534,12 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
 
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
 
       await page.getByRole("button", { name: /Change the category of Needs Review \(\$24\.10\).*Shopping/i }).click();
-      await page.getByRole("menuitem", { name: "Flag Needs Review to follow up" }).click();
-      await expect(page.getByText("Flagged to follow up")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Flagged to follow up")).toHaveCount(1);
+      await page.getByRole("menuitem", { name: COPY.followupsA11y.flagA11y.replace("{merchant}", "Needs Review") }).click();
+      await expect(page.getByText(COPY.followups.flaggedToast)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByLabel(COPY.followupsA11y.indicatorA11y)).toHaveCount(1);
 
       const resolveFlags = await db.query(
         `select dedup_key, flag_type, source, dismissed_at is null as open
@@ -550,15 +551,15 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
         { dedup_key: "e2e-followup-resolve", flag_type: "followup", source: "user", open: true },
       ]);
 
-      await page.getByRole("button", { name: "Show only charges flagged to follow up" }).click();
+      await page.getByRole("button", { name: COPY.followupsA11y.filterA11y }).click();
       await expect(page.getByText("Needs Review")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Ordinary Charge")).toHaveCount(0);
 
       await page.getByRole("button", { name: /Change the category of Needs Review \(\$24\.10\).*Shopping/i }).click();
-      await page.getByRole("menuitem", { name: "Mark Needs Review follow-up done" }).click();
-      await expect(page.getByText("Marked done")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Nothing to follow up on")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Spot a charge you need to deal with")).toBeVisible();
+      await page.getByRole("menuitem", { name: COPY.followupsA11y.resolveA11y.replace("{merchant}", "Needs Review") }).click();
+      await expect(page.getByText(COPY.followups.resolvedToast)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.followups.emptyTitle)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.followups.emptyBody, { exact: false })).toBeVisible();
 
       const resolvedFlag = await db.query(
         `select dismissed_at is not null as dismissed
@@ -568,16 +569,16 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
       expect(resolvedFlag.rows).toEqual([{ dismissed: true }]);
 
-      await page.getByRole("button", { name: "Done" }).click();
+      await page.getByRole("button", { name: COPY.followups.toggleDone }).click();
       await expect(page.getByText("Needs Review")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Done")).toBeVisible();
+      await expect(page.getByText(COPY.followups.toggleDone)).toBeVisible();
       await expect(page.getByText("Ordinary Charge")).toHaveCount(0);
 
       await page.getByRole("button", { name: /Change the category of Needs Review \(\$24\.10\).*Shopping/i }).click();
-      await page.getByRole("menuitem", { name: "Re-open Needs Review follow-up" }).click();
-      await expect(page.getByText("Re-opened")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Nothing resolved yet")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Follow-ups you mark done will show here")).toBeVisible();
+      await page.getByRole("menuitem", { name: COPY.followupsA11y.reopenA11y.replace("{merchant}", "Needs Review") }).click();
+      await expect(page.getByText(COPY.followups.reopenedToast)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.followups.emptyDoneTitle)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.followups.emptyDoneBody, { exact: false })).toBeVisible();
 
       const reopenedFlag = await db.query(
         `select dismissed_at is null as open
@@ -587,19 +588,19 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
       expect(reopenedFlag.rows).toEqual([{ open: true }]);
 
-      await page.getByRole("button", { name: "Open" }).click();
+      await page.getByRole("button", { name: COPY.followups.toggleOpen }).click();
       await expect(page.getByText("Needs Review")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Flagged to follow up")).toHaveCount(1);
+      await expect(page.getByLabel(COPY.followupsA11y.indicatorA11y)).toHaveCount(1);
 
-      await page.getByRole("button", { name: "Show only charges flagged to follow up" }).click();
+      await page.getByRole("button", { name: COPY.followupsA11y.filterA11y }).click();
       await expect(page.getByText("Ordinary Charge")).toBeVisible({ timeout: 15_000 });
 
       await page.getByRole("button", { name: /Change the category of Pending Refund \(\$88\.25\).*Shopping/i }).click();
-      await page.getByRole("menuitem", { name: "Flag Pending Refund to follow up" }).click();
-      await expect(page.getByText("Flagged to follow up")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Flagged to follow up")).toHaveCount(1);
+      await page.getByRole("menuitem", { name: COPY.followupsA11y.flagA11y.replace("{merchant}", "Pending Refund") }).click();
+      await expect(page.getByText(COPY.followups.flaggedToast)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByLabel(COPY.followupsA11y.indicatorA11y)).toHaveCount(1);
 
-      await page.getByRole("button", { name: "Show only charges flagged to follow up" }).click();
+      await page.getByRole("button", { name: COPY.followupsA11y.filterA11y }).click();
       await expect(page.getByText("Pending Refund")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Needs Review")).toHaveCount(0);
 
@@ -624,10 +625,10 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       ]);
 
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByRole("button", { name: "Show only charges flagged to follow up" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("button", { name: COPY.followupsA11y.filterA11y })).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByText("Pending Refund Revised")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Flagged to follow up")).toHaveCount(1);
+      await expect(page.getByLabel(COPY.followupsA11y.indicatorA11y)).toHaveCount(1);
       await expect(page.getByText("Pending Refund")).toHaveCount(0);
 
       const cdcFlags = await db.query(
@@ -665,15 +666,15 @@ test.describe("transactions ledger — owner-scoped reads + filters + keyset pag
       );
 
       await otherPage.goto("/transactions");
-      await expect(otherPage.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      await otherPage.getByRole("button", { name: "Show only charges flagged to follow up" }).click();
+      await expect(otherPage.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      await otherPage.getByRole("button", { name: COPY.followupsA11y.filterA11y }).click();
       await expect(otherPage.getByText("Other Followup")).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText("Pending Refund Revised")).toHaveCount(0);
       await expect(otherPage.getByText("Needs Review")).toHaveCount(0);
-      await expect(otherPage.getByLabel("Flagged to follow up")).toHaveCount(1);
+      await expect(otherPage.getByLabel(COPY.followupsA11y.indicatorA11y)).toHaveCount(1);
 
       await page.goto("/transactions");
-      await page.getByRole("button", { name: "Show only charges flagged to follow up" }).click();
+      await page.getByRole("button", { name: COPY.followupsA11y.filterA11y }).click();
       await expect(page.getByText("Pending Refund Revised")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Other Followup")).toHaveCount(0);
     } finally {

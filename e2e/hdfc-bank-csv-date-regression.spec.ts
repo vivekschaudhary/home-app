@@ -26,6 +26,7 @@
 // Cleanup: fresh user per test, hard-deleted in afterEach.
 
 import { type CDPSession, expect, test } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { Client } from "pg";
 
 const RUN = process.env.E2E_PASSKEY === "1";
@@ -80,11 +81,11 @@ test.describe("HDFC Bank CSV import — DD/MM/YYYY 4-digit-year date regression 
 
     // Real AAL2 sign-up — satisfies [per-surface-vertical-test].
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(userEmail);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(userEmail);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
   });
 
@@ -120,35 +121,35 @@ test.describe("HDFC Bank CSV import — DD/MM/YYYY 4-digit-year date regression 
     });
 
     await page.goto(INR_HARNESS_URL);
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({ timeout: 10_000 });
 
     // Step 1: upload HDFC Bank CSV.
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "hdfc-statement.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(HDFC_CSV_AMBIGUOUS),
     });
-    await expect(page.getByText("2 rows found")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "2"))).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
     // Step 2: map columns — split debit/credit mode (HDFC Bank format).
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Narration");
-    await page.getByLabel("Split debit/credit columns").click();
-    await page.getByLabel("Debit column").selectOption("Withdrawal Amt.");
-    await page.getByLabel("Credit column").selectOption("Deposit Amt.");
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Narration");
+    await page.getByLabel(COPY.csvWizard.splitToggleLabel).click();
+    await page.getByLabel(COPY.csvWizard.mapDebit).selectOption("Withdrawal Amt.");
+    await page.getByLabel(COPY.csvWizard.mapCredit).selectOption("Deposit Amt.");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
     // Step 3: preview.
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
     // Step 4: confirm and import.
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await page.getByRole("button", { name: "Import 2 transactions" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "2") }).click();
 
-    await expect(page.getByText("2 transactions imported, 0 already seen.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "2").replace("{superseded}", "0"))).toBeVisible({ timeout: 10_000 });
 
     // Pre-fix: "10/03/2026" → "2026-10-03" (October 3, wrong).
     // Post-fix: INR currency flag → DD/MM/YYYY → "2026-03-10" (March 10, correct).
@@ -182,31 +183,31 @@ test.describe("HDFC Bank CSV import — DD/MM/YYYY 4-digit-year date regression 
     });
 
     await page.goto(INR_HARNESS_URL);
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({ timeout: 10_000 });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "hdfc-unambiguous.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(HDFC_CSV_UNAMBIGUOUS),
     });
-    await expect(page.getByText("1 rows found")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "1"))).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Narration");
-    await page.getByLabel("Split debit/credit columns").click();
-    await page.getByLabel("Debit column").selectOption("Withdrawal Amt.");
-    await page.getByLabel("Credit column").selectOption("Deposit Amt.");
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Narration");
+    await page.getByLabel(COPY.csvWizard.splitToggleLabel).click();
+    await page.getByLabel(COPY.csvWizard.mapDebit).selectOption("Withdrawal Amt.");
+    await page.getByLabel(COPY.csvWizard.mapCredit).selectOption("Deposit Amt.");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await page.getByRole("button", { name: "Import 1 transactions" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }).click();
 
-    await expect(page.getByText("1 transactions imported, 0 already seen.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"))).toBeVisible({ timeout: 10_000 });
 
     // "15/07/2026": first segment 15 > 12 → always DD/MM/YYYY → 2026-07-15.
     expect(capturedBody).not.toBeNull();
@@ -234,29 +235,29 @@ test.describe("HDFC Bank CSV import — DD/MM/YYYY 4-digit-year date regression 
     });
 
     await page.goto(USD_HARNESS_URL);
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({ timeout: 10_000 });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "usd-statement.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(USD_CSV_AMBIGUOUS),
     });
-    await expect(page.getByText("1 rows found")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "1"))).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await page.getByRole("button", { name: "Import 1 transactions" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }).click();
 
-    await expect(page.getByText("1 transactions imported, 0 already seen.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"))).toBeVisible({ timeout: 10_000 });
 
     // "10/03/2026" on USD account → MM/DD/YYYY → October 3, 2026.
     // The INR-specific day-first fix must NOT affect USD accounts.

@@ -12,6 +12,7 @@
 // Guard (gated suite): E2E_PASSKEY=1 + SUPABASE_DB_URL.
 
 import { type BrowserContext, type CDPSession, type Page, expect, test } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { Client } from "pg";
 
 const RUN = process.env.E2E_PASSKEY === "1";
@@ -46,8 +47,8 @@ async function signInWithPasskey(
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", { options: WEBAUTHN_OPTIONS });
   await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.getByRole("button", { name: /use passkey/i }).click();
   await expect(page).toHaveURL(/\/(dashboard|onboarding)/, { timeout: 15_000 });
@@ -97,11 +98,11 @@ test.describe("WLT-27-3 AC-14: CSV import API — happy path, idempotency, and f
     await cdp.send("WebAuthn.addVirtualAuthenticator", { options: WEBAUTHN_OPTIONS });
 
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     // Resolve the user id from the DB.
