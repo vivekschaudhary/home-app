@@ -5,6 +5,20 @@ schema_version: 1
 framework: compass
 framework_version: 1.0
 
+# ─── Stack + CI-parity checks (#92) ───────────────────────────────────
+# `stack` selects the stack profile (compass/stacks/<stack>.md). `checks`
+# is the CI-parity command suite the orchestrator runs in the worktree
+# before opening a PR — set to MIRROR this repo's CI so "local" and "CI"
+# can't diverge. Install-first kills the missing-deps class. Without this
+# block the check gate reports "NO CHECKS DECLARED" and opens no PR.
+stack: nextjs-ts
+checks:
+  - pnpm install --frozen-lockfile
+  - pnpm lint
+  - pnpm typecheck
+  - pnpm test
+  - pnpm build
+
 # ─── HITL ─────────────────────────────────────────────────────────────
 # Human-in-the-loop level
 # - every_phase  : approve at every role handoff (heavy)
