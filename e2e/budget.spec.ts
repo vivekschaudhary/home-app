@@ -3,6 +3,7 @@ import { Client } from "pg";
 import { createServiceSupabase } from "@vc1023/passkey-2fa";
 import { applyAllRulesForUser, autoAssignTransfersForUser } from "@wealth/db/categories";
 import { COPY } from "@/app/lib/copy";
+import { copyToRegex } from "./helpers";
 
 // WLT-21-1 — Budget & Spending, REAL-PATH (the [real-path-integration-coverage]
 // mandate; the #36 class + the owner-isolation AC12). Drives the actual /budget
@@ -379,7 +380,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // WLT-21-2: expand the category's year spread → the 12-month panel renders
       // from the REAL series (it only appears when the owner-scoped read produced
       // ≥1 month of spend — the RSC→RLS→render path).
-      await page.getByRole("button", { name: new RegExp(COPY.budgetYearA11y.toggle.replace("{category}", ".+")) }).first().click();
+      await page.getByRole("button", { name: copyToRegex(COPY.budgetYearA11y.toggle, { category: ".+" }) }).first().click();
       await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Food And Drink"))).toBeVisible();
       // the visible "Most: $X" label proves the panel drew the REAL series (max of 400/600/520)
       await expect(page.getByText(COPY.budgetYear.maxLabel.replace("{amount}", "$600.00"))).toBeVisible();

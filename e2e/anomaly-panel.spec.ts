@@ -20,6 +20,7 @@
 import { type BrowserContext, type CDPSession, type Page, expect, test } from "@playwright/test";
 import { Client } from "pg";
 import { COPY } from "@/app/lib/copy";
+import { copyToRegex } from "./helpers";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const DB_URL = process.env.SUPABASE_DB_URL;
@@ -217,7 +218,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
         timeout: 15_000,
       });
       await page
-        .getByRole("button", { name: new RegExp(COPY.dashboardIntelligence.anomalyDismissMonthlySrLabel.replace("{category}", "Food And Drink").replace("{month}", spikeMonth)) })
+        .getByRole("button", { name: copyToRegex(COPY.dashboardIntelligence.anomalyDismissMonthlySrLabel, { category: "Food And Drink", month: spikeMonth }) })
         .click();
       await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toHaveCount(0);
 

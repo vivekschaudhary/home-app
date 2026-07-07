@@ -1,6 +1,21 @@
 import { type Page, expect } from "@playwright/test";
 import { COPY } from "@/app/lib/copy";
 
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Build a RegExp from a COPY template string that may contain {placeholder}
+// tokens. Static segments are regex-escaped; replacement values are treated as
+// raw regex patterns (so callers can pass ".+" or "\\d+" for wildcards).
+export function copyToRegex(template: string, replacements: Record<string, string>): RegExp {
+  const parts = template.split(/\{(\w+)\}/);
+  const pattern = parts
+    .map((part, i) => (i % 2 === 0 ? escapeRegex(part) : (replacements[part] ?? escapeRegex(`{${part}}`))))
+    .join("");
+  return new RegExp(pattern);
+}
+
 // Post-auth now lands on the intent-first front door (WLT-11). Auth flows that
 // only need to reach the dashboard click "explore" to pass through (the front
 // door is encouraged, not forced — user-first; /dashboard stays un-gated).
