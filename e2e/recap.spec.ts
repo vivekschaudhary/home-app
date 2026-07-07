@@ -82,7 +82,7 @@ test.describe("since-last-time recap — movement + target progress + spending (
       await expect(page.getByRole("heading", { name: COPY.workflow.snapshotTitle })).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: COPY.workflow.action }).click();
       await page.getByRole("button", { name: COPY.workflow.targetSuggestionAccept }).click();
-      await expect(page.getByText(/Running — tracking toward/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(new RegExp(COPY.workflow.runningCardStatus.replace("{amount}", ".+")))).toBeVisible({ timeout: 15_000 });
 
       // Seed the recap's read inputs (service-role writes; read back via RLS):
       //  • two net-worth snapshots → movement = up $420 (24,180 vs 23,760)
@@ -106,11 +106,11 @@ test.describe("since-last-time recap — movement + target progress + spending (
       // movement (from net_worth_snapshots, owner-SELECT)
       await expect(page.getByText(COPY.recap.movementUp.replace("{amount}", "$420"))).toBeVisible();
       // progress toward target (live net worth vs the target just set)
-      await expect(page.getByText(/% there/)).toBeVisible();
+      await expect(page.getByText(new RegExp(COPY.recap.progressPercent.replace("{percent}", "\\d+")))).toBeVisible();
       // spending (the WLT-17 owner-scoped transactions read — the BLOCKER's path)
       await expect(page.getByText(COPY.recapSpend.heading)).toBeVisible();
       await expect(page.getByText(COPY.recapSpend.thisWeek.replace("{total}", "$420"))).toBeVisible();
-      await expect(page.getByText(/\$120 more than last week/)).toBeVisible();
+      await expect(page.getByText(COPY.recapSpend.more.replace("{amount}", "$120"))).toBeVisible();
       await expect(page.getByText(/Groceries \$420/)).toBeVisible();
 
       // ── WLT-18: anomaly surface + Dismiss + Review, real-path ──
@@ -126,7 +126,7 @@ test.describe("since-last-time recap — movement + target progress + spending (
       await page.reload();
       // The "Worth a look" callout outranks the target action (suppressed).
       await expect(page.getByText(COPY.anomaly.heading)).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(/larger-than-usual charge: \$480 in Groceries/)).toBeVisible();
+      await expect(page.getByText(new RegExp(COPY.anomaly.largeCharge.replace("{amount}", "\\$480").replace("{category}", "Groceries").replace("{date}", ".+")))).toBeVisible();
       await expect(page.getByRole("button", { name: COPY.recap.actionRaise })).toHaveCount(0);
       // AC6: surfacing it (open→surfaced) emits anomaly_surfaced.
       const surfaced = await db.query(
@@ -156,7 +156,7 @@ test.describe("since-last-time recap — movement + target progress + spending (
         [userId, checkingId, JSON.stringify({ amount: 40 }), isoDay(0)],
       );
       await page.reload();
-      await expect(page.getByText(/account is running low: \$40/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(new RegExp(COPY.anomaly.lowBalance.replace("{amount}", "\\$40")))).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: COPY.anomaly.reviewCta }).click();
       await expect(page.getByText(COPY.anomaly.acked)).toBeVisible({ timeout: 15_000 });
 

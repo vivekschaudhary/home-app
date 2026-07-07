@@ -569,7 +569,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       const clusterPlayPicker = page.getByRole("button", { name: /Change the category of ClusterPlay \(\$13\.99\)/i }).first();
       await clusterPlayPicker.click();
       await page.getByRole("button", { name: COPY.subscriptions.markAction }).click();
-      await expect(page.getByText("Marked as a subscription")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.subscriptions.markedToast)).toBeVisible({ timeout: 15_000 });
 
       const userOwnedMerchant = await db.query(
         `select source, count(*)::int as n
