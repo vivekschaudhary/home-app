@@ -109,16 +109,16 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(COPY.budgetTransfers.groupLabel)).toBeVisible();
       await expect(page.getByText(COPY.budgetTransfers.groupCaption)).toBeVisible();
-      await expect(page.getByRole("button", { name: /Show the transactions in Loan Payments this month \(\$800\.00\)/ })).toBeVisible({
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Loan Payments").replace("{amount}", "$800.00") })).toBeVisible({
         timeout: 15_000,
       });
-      await expect(page.getByRole("button", { name: /Transfers & Payments, \$350\.00, not counted as spending/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.budgetTransfersA11y.groupTotal.replace("{amount}", "$350.00") })).toBeVisible();
 
-      await page.getByRole("button", { name: /Show the last 12 months of Loan Payments spend/ }).click();
+      await page.getByRole("button", { name: COPY.budgetYearA11y.toggle.replace("{category}", "Loan Payments") }).click();
       await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Loan Payments"))).toBeVisible();
       await expect(page.getByText(COPY.budgetYear.maxLabel.replace("{amount}", "$800.00"))).toBeVisible(); // prior CC payment stays excluded from the max
 
-      await page.getByRole("button", { name: /Transfers & Payments, \$350\.00, not counted as spending/i }).click();
+      await page.getByRole("button", { name: COPY.budgetTransfersA11y.groupTotal.replace("{amount}", "$350.00") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Transfers & Payments"))).toBeVisible();
       await expect(page.getByText("Between Accounts")).toBeVisible();
       await expect(page.getByText("Visa Payment")).toBeVisible();
@@ -166,11 +166,11 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       expect(postRevisionAssignment.rows).toEqual([{ assigned_by: "user", category_id: loanPaymentsCategoryId }]);
 
       await page.goto("/budget");
-      await expect(page.getByRole("button", { name: /Show the transactions in Loan Payments this month \(\$950\.00\)/ })).toBeVisible({
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Loan Payments").replace("{amount}", "$950.00") })).toBeVisible({
         timeout: 15_000,
       }); // 800 mortgage + 150 user-restored CC payment
-      await expect(page.getByRole("button", { name: "$200.00" })).toBeVisible();
-      await page.getByRole("button", { name: /Show the transactions in Loan Payments this month \(\$950\.00\)/ }).click();
+      await expect(page.getByRole("button", { name: COPY.budgetTransfersA11y.groupTotal.replace("{amount}", "$200.00") })).toBeVisible();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Loan Payments").replace("{amount}", "$950.00") }).click();
       await expect(page.getByText("Visa Payment Updated")).toBeVisible();
       await expect(page.getByText("Mortgage Servicer")).toBeVisible();
       await expect(page.getByText("$950.00")).toBeVisible();
@@ -205,7 +205,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await otherPage.goto("/budget");
       await expect(otherPage.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText(COPY.budgetTransfers.groupLabel)).toBeVisible();
-      await expect(otherPage.getByRole("button", { name: /Transfers & Payments, \$111\.00, not counted as spending/i })).toBeVisible();
+      await expect(otherPage.getByRole("button", { name: COPY.budgetTransfersA11y.groupTotal.replace("{amount}", "$111.00") })).toBeVisible();
       await expect(otherPage.getByText("Loan Payments")).toHaveCount(0);
       await expect(otherPage.getByText("Visa Payment Updated")).toHaveCount(0);
       await expect(otherPage.getByText("$950.00")).toHaveCount(0);
@@ -268,13 +268,13 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await page.goto("/budget");
       await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Groceries")).toBeVisible();
-      await expect(page.getByRole("button", { name: /Show the transactions in Groceries this month \(\$2,002\.00\)/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Groceries").replace("{amount}", "$2,002.00") })).toBeVisible();
 
-      await page.getByRole("button", { name: /Show the last 12 months of Groceries spend/ }).click();
+      await page.getByRole("button", { name: COPY.budgetYearA11y.toggle.replace("{category}", "Groceries") }).click();
       await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Groceries"))).toBeVisible();
       await expect(page.getByText(COPY.budgetYear.maxLabel.replace("{amount}", "$3,000.00"))).toBeVisible();
 
-      await page.getByRole("button", { name: /Show the transactions in Groceries this month \(\$2,002\.00\)/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Groceries").replace("{amount}", "$2,002.00") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Groceries"))).toBeVisible();
       const drill = page.getByRole("table", { name: COPY.budgetDrillA11y.list.replace("{category}", "Groceries") });
       await expect(drill.getByText("Budget Cap Grocer 0001")).toBeVisible();
@@ -353,33 +353,33 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await page.getByRole("button", { name: COPY.budget.setCta }).click();
       await page.getByRole("button", { name: COPY.budget.saveCta }).click();
       await expect(page.getByText(COPY.budget.savedToast)).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(/\$20\.00 over/)).toBeVisible();
+      await expect(page.getByText(COPY.budget.over.replace("{amount}", "$20.00"))).toBeVisible();
 
       // Reload → the dollar budget PERSISTED (real route → RLS write → re-read).
       await page.goto("/budget");
-      await expect(page.getByText(/\$20\.00 over/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.budget.over.replace("{amount}", "$20.00"))).toBeVisible({ timeout: 15_000 });
 
       // Switch the SAME row to a PERCENT budget: 50% of the typical monthly spend
       // (median of trailing totals 400 + 600 = $500) → a $250 cap → over by $270.
       await page.getByRole("button", { name: COPY.budget.editCta }).click();
-      await page.getByRole("button", { name: "%" }).click();
+      await page.getByRole("button", { name: COPY.budget.togglePercent }).click();
       const pct = page.getByLabel(COPY.budgetA11y.budgetInput.replace("{category}", "Food And Drink"));
       await pct.fill("50");
       // the inline resolved cap (effective-cap path)
-      await expect(page.getByText(/50% of your typical monthly spending ≈ \$250\.00\/mo/)).toBeVisible();
+      await expect(page.getByText(COPY.budget.percentHelper.replace("{percent}", "50").replace("{amount}", "$250.00"))).toBeVisible();
       await page.getByRole("button", { name: COPY.budget.saveCta }).click();
       await expect(page.getByText(COPY.budget.savedToast)).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(/\$270\.00 over/)).toBeVisible(); // 520 vs the $250 cap
+      await expect(page.getByText(COPY.budget.over.replace("{amount}", "$270.00"))).toBeVisible(); // 520 vs the $250 cap
 
       // Reload → the PERCENT-backed state persists through session → route → RLS → re-read.
       await page.goto("/budget");
       await expect(page.getByText("50%")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(/\$270\.00 over/)).toBeVisible();
+      await expect(page.getByText(COPY.budget.over.replace("{amount}", "$270.00"))).toBeVisible();
 
       // WLT-21-2: expand the category's year spread → the 12-month panel renders
       // from the REAL series (it only appears when the owner-scoped read produced
       // ≥1 month of spend — the RSC→RLS→render path).
-      await page.getByRole("button", { name: /Show the last 12 months/ }).first().click();
+      await page.getByRole("button", { name: new RegExp(COPY.budgetYearA11y.toggle.replace("{category}", ".+")) }).first().click();
       await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Food And Drink"))).toBeVisible();
       // the visible "Most: $X" label proves the panel drew the REAL series (max of 400/600/520)
       await expect(page.getByText(COPY.budgetYear.maxLabel.replace("{amount}", "$600.00"))).toBeVisible();
@@ -387,7 +387,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // WLT-22-1: drill into the category → its real line items for this month,
       // through the real session → RLS → render path. The seeded current-month
       // debit is $520; the drill Total reconciles to the row number.
-      await page.getByRole("button", { name: /Show the transactions in Food And Drink this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Food And Drink").replace(" ({amount})", "") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Food And Drink"))).toBeVisible();
       await expect(page.getByText(COPY.budgetDrill.totalLabel)).toBeVisible();
       // $520.00 shows as the row amount, the line item, and the Total — all reconciling
@@ -412,9 +412,9 @@ test.describe("budget & spending — recommended/actual render + set + persist (
 
       await page.goto("/budget");
       await expect(page.getByText("Rent")).toBeVisible();
-      await expect(page.getByRole("button", { name: /Show the transactions in Rent this month/ })).toBeVisible();
-      await expect(page.getByRole("button", { name: /Show the transactions in Food And Drink this month/ })).toHaveCount(0);
-      await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") })).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Food And Drink").replace(" ({amount})", "") })).toHaveCount(0);
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Rent"))).toBeVisible();
       await expect(page.getByText("User One Market")).toBeVisible();
       await expect(page.getByText("$520.00").first()).toBeVisible();
@@ -441,15 +441,15 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await db.query("update transactions set superseded_by = $2 where id = $1", [oldTxnId, revisedTxnId]);
 
       await page.goto("/budget");
-      await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") }).click();
       await expect(page.getByText("User One Market Updated")).toBeVisible();
       await expect(page.getByText("User One Market")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /Show the transactions in Food And Drink this month/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Food And Drink").replace(" ({amount})", "") })).toHaveCount(0);
 
       // WLT-22-3: remember a SAME-MERCHANT SHOPPING batch as Rent. The counted
       // success names the breadth; budget/drill reconcile through the real read
       // path, and the DB proves the PRIOR-MONTH match was backfilled too.
-      await page.getByRole("button", { name: /Show the transactions in Shopping this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Shopping").replace(" ({amount})", "") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Shopping"))).toBeVisible();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
       await expect(page.getByText("$170.00")).toBeVisible();
@@ -477,8 +477,8 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       ]);
 
       await page.goto("/budget");
-      await expect(page.getByRole("button", { name: /Show the transactions in Shopping this month/ })).toHaveCount(0);
-      await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
+      await expect(page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Shopping").replace(" ({amount})", "") })).toHaveCount(0);
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Rent"))).toBeVisible();
       await expect(page.getByText("User One Market Updated")).toBeVisible();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
@@ -493,10 +493,10 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await expect(page.getByText(COPY.budgetRecat.saved.replace("{category}", "Utilities"))).toBeVisible();
 
       await page.goto("/budget");
-      await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") }).click();
       await expect(page.getByText("User One Market Updated")).toBeVisible();
       await expect(page.getByText("$650.00")).toBeVisible(); // 520 + 130
-      await page.getByRole("button", { name: /Show the transactions in Utilities this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Utilities").replace(" ({amount})", "") }).click();
       await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Utilities"))).toBeVisible();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
       await expect(page.getByText("$40.00").first()).toBeVisible();
@@ -530,13 +530,13 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       expect(userOverride.rows).toEqual([{ assigned_by: "user" }]);
 
       await page.goto("/budget");
-      await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") }).click();
       await expect(page.getByText("$775.00")).toBeVisible(); // 520 + 130 + 70 + 55
       await expect(page.getByText("CHW #2044 LLC")).toBeVisible();
       await expect(page.getByText("Entity-only hardware charge")).toBeVisible();
       await expect(page.getByText("$70.00").first()).toBeVisible();
       await expect(page.getByText("$55.00").first()).toBeVisible();
-      await page.getByRole("button", { name: /Show the transactions in Utilities this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Utilities").replace(" ({amount})", "") }).click();
       await expect(page.getByText("$40.00").first()).toBeVisible();
 
       // AC6 negative case: a SECOND authed user with the SAME merchant cannot
@@ -566,7 +566,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await otherPage.goto("/budget");
       await expect(otherPage.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText("$111.11")).toBeVisible();
-      await otherPage.getByRole("button", { name: /Show the transactions in Shopping this month/ }).click();
+      await otherPage.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Shopping").replace(" ({amount})", "") }).click();
       await expect(otherPage.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Shopping"))).toBeVisible();
       await expect(otherPage.getByText("Other Corner Label")).toBeVisible();
       await expect(otherPage.getByText("$111.11").first()).toBeVisible();
@@ -591,13 +591,13 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // User 2's same-entity rule is isolated: reloading user 1 still shows
       // the merchant under Rent, not Travel, and never leaks user 2's row.
       await page.goto("/budget");
-      await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Rent").replace(" ({amount})", "") }).click();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
       await expect(page.getByText("$775.00")).toBeVisible();
       await expect(page.getByText("Travel")).toHaveCount(0);
       await expect(page.getByText("$111.11")).toHaveCount(0);
       await expect(page.getByText("Other Corner Label")).toHaveCount(0);
-      await page.getByRole("button", { name: /Show the transactions in Utilities this month/ }).click();
+      await page.getByRole("button", { name: COPY.budgetDrillA11y.openItems.replace("{category}", "Utilities").replace(" ({amount})", "") }).click();
       await expect(page.getByText("$40.00").first()).toBeVisible();
     } finally {
       await otherContext?.close();

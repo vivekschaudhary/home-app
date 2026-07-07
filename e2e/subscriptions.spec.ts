@@ -106,7 +106,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await page.goto("/transactions");
       await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       await markSubscriptionFromLedger(page, "StreamFlix", "\\$14\\.49");
-      await expect(page.getByText("★ Subscription")).toHaveCount(3);
+      await expect(page.getByText(`★ ${COPY.subscriptions.markIndicator}`)).toHaveCount(3);
 
       const flags = await db.query(
         `select dedup_key
@@ -155,7 +155,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
 
       await page.goto("/transactions");
       await expect(page.getByText("StreamFlix.com")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("★ Subscription")).toHaveCount(3);
+      await expect(page.getByText(`★ ${COPY.subscriptions.markIndicator}`)).toHaveCount(3);
 
       await db.query(
         `insert into transactions
@@ -186,7 +186,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
 
       await page.goto("/transactions");
       await expect(page.getByText("STREAMFLIX.COM #123")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("★ Subscription")).toHaveCount(4);
+      await expect(page.getByText(`★ ${COPY.subscriptions.markIndicator}`)).toHaveCount(4);
 
       otherContext = await browser.newContext();
       const otherPage = await otherContext.newPage();
