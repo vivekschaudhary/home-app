@@ -158,8 +158,8 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       await page.reload();
       await expect(page.getByText(COPY.dashboardIntelligence.anomalyPanelTitle)).toBeVisible({ timeout: 15_000 });
       // category_spike (attention) is ordered before new_merchant (info) — both present.
-      await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toBeVisible();
-      await expect(page.getByText("New merchant: Debut Merchant Co")).toBeVisible();
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toBeVisible();
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindNewMerchant.replace("{merchantName}", "Debut Merchant Co"))).toBeVisible();
 
       // AC6: open→surfaced transition fires ANOMALY_SURFACED once per anomaly.
       const surfaced = await db.query(
@@ -172,11 +172,11 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       // aria-label = "Got it — don't flag this merchant again" (the sr-only dismiss label).
       await page.getByRole("button", { name: COPY.dashboardIntelligence.anomalyDismissNewMerchantSrLabel }).click();
       // Optimistic: row disappears immediately on the client.
-      await expect(page.getByText("New merchant: Debut Merchant Co")).toHaveCount(0);
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindNewMerchant.replace("{merchantName}", "Debut Merchant Co"))).toHaveCount(0);
 
       // Reload → dismissed row stays gone (real PATCH /api/anomaly/[id] persisted it).
       await page.reload();
-      await expect(page.getByText("New merchant: Debut Merchant Co")).toHaveCount(0);
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindNewMerchant.replace("{merchantName}", "Debut Merchant Co"))).toHaveCount(0);
 
       // DB confirms status = dismissed.
       const nmStatus = await db.query(
@@ -193,7 +193,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       expect(dismissedEvent.rows[0].n).toBeGreaterThanOrEqual(1);
 
       // ── category_spike still visible after new_merchant dismiss ──
-      await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toBeVisible();
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toBeVisible();
 
       // ── Investigate category_spike: navigates to ledger with correct filters ──
       // Only one "See transactions" button remains at this point.
@@ -213,18 +213,17 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       // ── Navigate back to dashboard + dismiss category_spike ──
       await page.goto("/dashboard");
-      await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toBeVisible({
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toBeVisible({
         timeout: 15_000,
       });
-      // aria-label = "Dismiss Food And Drink overspend alert for YYYY-MM"
       await page
-        .getByRole("button", { name: new RegExp(`Dismiss Food And Drink overspend alert for ${spikeMonth}`) })
+        .getByRole("button", { name: new RegExp(COPY.dashboardIntelligence.anomalyDismissMonthlySrLabel.replace("{category}", "Food And Drink").replace("{month}", spikeMonth)) })
         .click();
-      await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toHaveCount(0);
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toHaveCount(0);
 
       // Reload → category_spike stays gone.
       await page.reload();
-      await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toHaveCount(0);
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toHaveCount(0);
 
       // Once all anomalies are dismissed, the "nothing unusual" empty state renders.
       await expect(page.getByText(COPY.dashboardIntelligence.anomalyEmptyNoAnomalies)).toBeVisible();
@@ -283,10 +282,10 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       await otherPage.reload();
       await expect(otherPage.getByText(COPY.dashboardIntelligence.anomalyPanelTitle)).toBeVisible({ timeout: 15_000 });
       // User B sees their own anomaly.
-      await expect(otherPage.getByText("New merchant: User B Merchant")).toBeVisible();
+      await expect(otherPage.getByText(COPY.dashboardIntelligence.anomalyKindNewMerchant.replace("{merchantName}", "User B Merchant"))).toBeVisible();
       // User B does NOT see user A's anomalies (cross-tenant isolation via RLS).
-      await expect(otherPage.getByText("New merchant: Debut Merchant Co")).toHaveCount(0);
-      await expect(otherPage.getByText(/Food And Drink is on pace to run 2×/)).toHaveCount(0);
+      await expect(otherPage.getByText(COPY.dashboardIntelligence.anomalyKindNewMerchant.replace("{merchantName}", "Debut Merchant Co"))).toHaveCount(0);
+      await expect(otherPage.getByText(COPY.dashboardIntelligence.anomalyKindCategorySpike.replace("{category}", "Food And Drink").replace("{multiple}", "2"))).toHaveCount(0);
     } finally {
       // AC12: hard-delete seeded anomaly rows; user records cascade on global teardown.
       if (seededAnomIds.length > 0) {

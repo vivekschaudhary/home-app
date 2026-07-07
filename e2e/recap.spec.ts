@@ -139,7 +139,7 @@ test.describe("since-last-time recap — movement + target progress + spending (
       await page.getByRole("button", { name: COPY.anomaly.dismissCta }).click();
       await expect(page.getByText(COPY.anomaly.heading)).toHaveCount(0);
       await page.reload();
-      await expect(page.getByText("Worth a look")).toHaveCount(0);
+      await expect(page.getByText(COPY.anomaly.heading)).toHaveCount(0);
       const dismissed = await db.query("select status from anomalies where dedup_key = 'large_charge:e2e-1'");
       expect(dismissed.rows).toEqual([{ status: "dismissed" }]);
       // AC6: Dismiss emits anomaly_dismissed (and writes NO workflow_run).
