@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type CDPSession, type Page } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { expectSignedInShell, passIntentToDashboard } from "./helpers";
 
 // Real-path AAL2 renewal proof for PR #104/#107 on commit 1ead679:
@@ -41,11 +42,11 @@ async function attachVirtualAuthenticator(context: BrowserContext, page: Page): 
 
 async function signUpToAal2(page: Page, email: string): Promise<void> {
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(PASSWORD);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await passIntentToDashboard(page);
   await expectSignedInShell(page);
 }

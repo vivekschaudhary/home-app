@@ -11,6 +11,7 @@
 
 import { type CDPSession, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "@/app/lib/copy";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const DB_URL = process.env.SUPABASE_DB_URL;
@@ -73,16 +74,16 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
 
     // Real AAL2 sign-up flow — satisfies [per-surface-vertical-test].
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(userEmail);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(userEmail);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     // Navigate to the E2E test harness (AAL2-gated RSC page).
     await page.goto(HARNESS_URL);
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({ timeout: 10_000 });
   });
 
   test.afterEach(async () => {
@@ -102,37 +103,37 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
   // ── Step 1: Upload ──────────────────────────────────────────────────────────
 
   test("step 1 renders heading, step indicator, and row-cap notice", async ({ page }) => {
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible();
-    await expect(page.getByText("Step 1 of 4")).toBeVisible();
-    await expect(page.getByText("Maximum 10,000 rows per import.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.stepIndicator.replace("{step}", "1"))).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.rowCapNotice)).toBeVisible();
   });
 
   test("happy path: valid CSV shows row count and enables Next (AC-1 papaparse integration)", async ({
     page,
   }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
 
-    await expect(page.getByText("5 rows found")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "5"))).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeEnabled();
   });
 
   test("empty file: shows error banner and keeps Next disabled (AC-14)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "empty.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(EMPTY_CSV),
     });
 
-    await expect(page.getByText("No rows found in this file.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+    await expect(page.getByText(COPY.csvWizard.errorEmpty)).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeDisabled();
   });
 
   test("Cancel from step 1 dismisses the wizard", async ({ page }) => {
-    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.cancel }).click();
     await expect(page.getByTestId("wizard-outcome")).toHaveText("cancelled");
   });
 
@@ -142,121 +143,121 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
     page,
   }) => {
     // Advance to step 2.
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await expect(page.getByText("Step 2 of 4")).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.stepIndicator.replace("{step}", "2"))).toBeVisible();
 
     // All unmapped → Next disabled.
-    await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeDisabled();
 
     // Map date only → still disabled.
-    await page.getByLabel("Date column").selectOption("Date");
-    await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeDisabled();
 
     // Map description → still disabled (amount missing).
-    await page.getByLabel("Description column").selectOption("Description");
-    await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeDisabled();
 
     // Map amount → Next enabled.
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeEnabled();
   });
 
   test("step 2: Apple Card preset auto-fires — banner shown and mappings pre-filled (AC-5)", async ({
     page,
   }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "apple-card.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(APPLE_CARD_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
 
     // Preset detection banner must appear.
-    await expect(page.getByText("Apple Card format detected — mappings pre-filled.")).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.presetBanner)).toBeVisible();
 
     // Required columns pre-filled by the preset (date → "Transaction Date", amount → "Amount (USD)").
-    await expect(page.getByLabel("Date column")).toHaveValue("Transaction Date");
-    await expect(page.getByLabel("Amount column")).toHaveValue("Amount (USD)");
+    await expect(page.getByLabel(COPY.csvWizard.mapDate)).toHaveValue("Transaction Date");
+    await expect(page.getByLabel(COPY.csvWizard.mapAmount)).toHaveValue("Amount (USD)");
 
     // Next should be enabled immediately (all required fields pre-filled).
-    await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeEnabled();
   });
 
   test("step 2: preset banner can be dismissed (AC-5)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "apple-card.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(APPLE_CARD_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByText("Apple Card format detected — mappings pre-filled.")).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByText(COPY.csvWizard.presetBanner)).toBeVisible();
 
-    await page.getByRole("button", { name: "Dismiss" }).click();
-    await expect(page.getByText("Apple Card format detected — mappings pre-filled.")).not.toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.presetBannerDismiss }).click();
+    await expect(page.getByText(COPY.csvWizard.presetBanner)).not.toBeVisible();
   });
 
   test("step 2: Back returns to step 1", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.back }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible();
   });
 
   // ── Step 3: Preview ─────────────────────────────────────────────────────────
 
   test("step 3: preview table shows at most 10 rows when file has 15 (AC-6)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(FIFTEEN_ROW_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
 
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await expect(page.getByText("Step 3 of 4")).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.stepIndicator.replace("{step}", "3"))).toBeVisible();
 
     // Rows 1–10 visible; row 11 not rendered.
     await expect(page.getByText("Merchant 10")).toBeVisible();
     await expect(page.getByText("Merchant 11")).not.toBeVisible();
 
     // Truncation notice.
-    await expect(page.getByText("Showing first 10 of 15 rows.")).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.previewMore.replace("{count}", "15"))).toBeVisible();
   });
 
   test("step 3: Back returns to step 2", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.back }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
   });
 
   // ── Step 4: Confirm ─────────────────────────────────────────────────────────
@@ -267,22 +268,22 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
   // the real auth→AAL2→RSC vertical is exercised in beforeEach.
 
   test("step 4: Import button shows row count label (AC-7)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await expect(page.getByText("Step 4 of 4")).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.stepIndicator.replace("{step}", "4"))).toBeVisible();
     // Import button carries the row count (AC-7).
-    await expect(page.getByRole("button", { name: "Import 5 transactions" })).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") })).toBeVisible();
   });
 
   test("step 4 happy path: import succeeds → summary banner → Done dismisses wizard (AC-8)", async ({
@@ -297,24 +298,24 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") }).click();
 
-    await expect(page.getByText("5 transactions imported, 0 already seen.")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "5").replace("{superseded}", "0"))).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: COPY.csvWizard.doneCta })).toBeVisible();
 
     // Done calls onDone → harness shows "done".
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.doneCta }).click();
     await expect(page.getByTestId("wizard-outcome")).toHaveText("done");
   });
 
@@ -327,21 +328,21 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") }).click();
 
     await expect(
-      page.getByText("All 5 rows were already imported — no duplicates added."),
+      page.getByText(COPY.csvWizard.successAllDuplicate.replace("{total}", "5")),
     ).toBeVisible({ timeout: 10_000 });
   });
 
@@ -352,24 +353,24 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       route.abort("failed");
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") }).click();
 
-    await expect(page.getByText("Upload failed — please try again.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(COPY.csvWizard.errorNetwork)).toBeVisible({ timeout: 10_000 });
     // Retry button must appear (not the standard import label).
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.retry })).toBeVisible();
     // Network error must NOT show the server-error copy (discriminated AC-9).
-    await expect(page.getByText("Something went wrong on our end")).not.toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.errorServer)).not.toBeVisible();
   });
 
   test("step 4 failure: server error shows server-error copy (AC-9)", async ({ page }) => {
@@ -377,24 +378,24 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"internal"}' });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") }).click();
 
     await expect(
-      page.getByText("Something went wrong on our end — please try again."),
+      page.getByText(COPY.csvWizard.errorServer),
     ).toBeVisible({ timeout: 10_000 });
     // Server error must NOT show the network-error copy (discriminated AC-9).
-    await expect(page.getByText("Upload failed — please try again.")).not.toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.errorNetwork)).not.toBeVisible();
   });
 
   test("step 4 failure: 413 row-limit shows row-limit copy distinct from network/server errors (AC-9)", async ({
@@ -404,26 +405,26 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       route.fulfill({ status: 413, contentType: "application/json", body: '{"error":"row-limit"}' });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") }).click();
 
     // Row-limit copy must appear (contains the "10,000 rows" language from errorRowLimit).
     await expect(
-      page.getByText("This file has more than 10,000 rows."),
+      page.getByText(COPY.csvWizard.errorRowLimit),
     ).toBeVisible({ timeout: 10_000 });
     // Discriminated: neither network-error nor server-error copy should appear.
-    await expect(page.getByText("Upload failed — please try again.")).not.toBeVisible();
-    await expect(page.getByText("Something went wrong on our end")).not.toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.errorNetwork)).not.toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.errorServer)).not.toBeVisible();
   });
 
   test("step 4: slow upload — 'Still uploading…' label appears after 2 s in-flight (AC-13)", async ({
@@ -439,43 +440,43 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Import 5 transactions" }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "5") }).click();
 
-    // "Still uploading…" must appear within the 2.5 s window (before response arrives).
-    await expect(page.getByText("Still uploading…")).toBeVisible({ timeout: 3_000 });
+    // COPY.csvWizard.slowUpload must appear within the 2.5 s window (before response arrives).
+    await expect(page.getByText(COPY.csvWizard.slowUpload)).toBeVisible({ timeout: 3_000 });
 
     // After response, success summary replaces the slow-upload label.
-    await expect(page.getByText("5 transactions imported, 0 already seen.")).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText("Still uploading…")).not.toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "5").replace("{superseded}", "0"))).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText(COPY.csvWizard.slowUpload)).not.toBeVisible();
   });
 
   test("step 4: Back returns to step 3", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.back }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
   });
 
   // ── Keyboard navigation ─────────────────────────────────────────────────────
@@ -486,51 +487,51 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
   });
 
   test("keyboard: Escape on step 2 navigates back to step 1 (AC-11)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
 
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible();
   });
 
   test("keyboard: Escape on step 3 navigates back to step 2 (AC-11)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
 
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
   });
 
   test("keyboard: Escape on step 4 navigates back to step 3 (AC-11)", async ({ page }) => {
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
 
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
   });
 
   // ── Accessibility ───────────────────────────────────────────────────────────
@@ -546,38 +547,38 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
       });
 
     // After step 1 → 2 advance, focus should land on step 2 heading.
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
     // Brief poll — focus transfer is synchronous but async in Playwright's evaluation order.
-    await expect.poll(() => h2Text(), { timeout: 2_000 }).toBe("Map columns");
+    await expect.poll(() => h2Text(), { timeout: 2_000 }).toBe(COPY.csvWizard.step2Title);
 
     // Step 2 → 3.
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await expect.poll(() => h2Text(), { timeout: 2_000 }).toBe("Preview");
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await expect.poll(() => h2Text(), { timeout: 2_000 }).toBe(COPY.csvWizard.step3Title);
   });
 
   test("accessibility: step progress aria-label is present on each step (AC-12)", async ({
     page,
   }) => {
     // Step 1: aria-label on the status element.
-    await expect(page.getByRole("status", { name: "Step 1 of 4" })).toBeVisible();
+    await expect(page.getByRole("status", { name: COPY.csvWizard.stepIndicator.replace("{step}", "1") })).toBeVisible();
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("status", { name: "Step 2 of 4" })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
+    await expect(page.getByRole("status", { name: COPY.csvWizard.stepIndicator.replace("{step}", "2") })).toBeVisible();
   });
 
   // ── Cross-surface: mobile viewport ─────────────────────────────────────────
@@ -587,17 +588,17 @@ test.describe("CSV Import Wizard — WLT-27-4", () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.cancel })).toBeVisible();
 
     // File upload works at mobile width.
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "transactions.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(SIMPLE_CSV),
     });
-    await expect(page.getByText("5 rows found")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "5"))).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.next })).toBeEnabled();
   });
 });

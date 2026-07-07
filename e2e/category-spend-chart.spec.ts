@@ -17,6 +17,7 @@
 
 import { type BrowserContext, type CDPSession, type Page, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "@/app/lib/copy";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const DB_URL = process.env.SUPABASE_DB_URL;
@@ -54,18 +55,18 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
   await page.getByRole("radio", { name: "See all my money in one place" }).check();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: COPY.intent.cta }).click();
   await expect(
-    page.getByRole("heading", { name: "Got it. We're putting your plan together." }),
+    page.getByRole("heading", { name: COPY.intent.doneTitle }),
   ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "I'll do that later" }).click();
+  await page.getByRole("button", { name: COPY.intent.doneSecondary }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 }
 
@@ -125,12 +126,12 @@ test.describe("category spend chart — real auth→RLS→render + green avg lin
       await page.reload();
 
       // Section wrapper: DashboardIntelligenceSection h2 (DASHBOARD_INTELLIGENCE_ENABLED=true required).
-      await expect(page.getByRole("heading", { level: 2, name: "Spending this month" })).toBeVisible({
+      await expect(page.getByRole("heading", { level: 2, name: COPY.dashboardIntelligence.sectionTitle })).toBeVisible({
         timeout: 15_000,
       });
 
       // Chart title
-      await expect(page.getByText("By category")).toBeVisible();
+      await expect(page.getByText(COPY.dashboardIntelligence.categoryChartTitle)).toBeVisible();
 
       // Average legend: monthsOfHistory=2 < 6 → partial copy "{n}-month avg ({n} months)".
       await expect(page.getByText("2-month avg (2 months)")).toBeVisible();
@@ -178,10 +179,10 @@ test.describe("category spend chart — real auth→RLS→render + green avg lin
 
     await page.reload();
     await expect(
-      page.getByText("We'll show your spending trends as you build history."),
+      page.getByText(COPY.dashboardIntelligence.categoryChartEmptyNoHistory),
     ).toBeVisible({ timeout: 15_000 });
     // Chart body must NOT render (no bars to display).
-    await expect(page.getByText("By category")).toHaveCount(0);
+    await expect(page.getByText(COPY.dashboardIntelligence.categoryChartTitle)).toHaveCount(0);
   });
 
   // Empty-state scenario 2: ≥2 months of prior-month debit history but zero
@@ -223,9 +224,9 @@ test.describe("category spend chart — real auth→RLS→render + green avg lin
       );
 
       await page.reload();
-      await expect(page.getByText("No spending this month.")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.dashboardIntelligence.categoryChartEmptyNoSpend)).toBeVisible({ timeout: 15_000 });
       // Chart body must NOT render.
-      await expect(page.getByText("By category")).toHaveCount(0);
+      await expect(page.getByText(COPY.dashboardIntelligence.categoryChartTitle)).toHaveCount(0);
     } finally {
       await db.end();
     }

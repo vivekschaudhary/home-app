@@ -1,4 +1,5 @@
 import { type CDPSession, expect, test } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { Client } from "pg";
 
 // WLT-12 — the workflow engine end-to-end: sign up → declare a mapped intent
@@ -34,26 +35,26 @@ test.describe("workflow engine — intent → running workflow → first action 
 
     // Sign up + enroll passkey → the intent front door.
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     // Declare a MAPPED intent: unified_view → the networth_snapshot archetype.
     await page.getByRole("radio", { name: "See all my money in one place" }).check();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("heading", { name: "Got it. We're putting your plan together." })).toBeVisible({
+    await page.getByRole("button", { name: COPY.intent.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.intent.doneTitle })).toBeVisible({
       timeout: 15_000,
     });
-    await page.getByRole("button", { name: "I'll do that later" }).click();
+    await page.getByRole("button", { name: COPY.intent.doneSecondary }).click();
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 
     // AC6 — pending_data: the plan-ready connect bridge, and NEVER a fake figure (AC4).
-    await expect(page.getByRole("heading", { name: "Your plan's ready" })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("button", { name: "Connect an account" })).toBeVisible();
-    await expect(page.getByText("Net worth")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: COPY.workflow.planReadyTitle })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: COPY.workflow.planReadyConnectCta })).toBeVisible();
+    await expect(page.getByText(COPY.workflow.netWorthLabel)).toHaveCount(0);
 
     // The synced outcome lands (server-side seed = what WLT-9's pipeline writes).
     const db = new Client({ connectionString: DB_URL });
@@ -71,14 +72,14 @@ test.describe("workflow engine — intent → running workflow → first action 
 
       // Personalize on next load: the REAL net-worth snapshot + the one action.
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Your money, right now" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.workflow.snapshotTitle })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$24,180")).toBeVisible(); // 31,400 − 7,220 — real data
-      await page.getByRole("button", { name: "Set your target" }).click();
+      await page.getByRole("button", { name: COPY.workflow.action }).click();
 
       // One-tap suggested target → running (AC5: the WorkflowRun records).
       await expect(page.getByText(/A good first target:/)).toBeVisible();
-      await page.getByRole("button", { name: "Use this target" }).click();
-      const runningHeading = page.getByRole("heading", { name: "You're set" });
+      await page.getByRole("button", { name: COPY.workflow.targetSuggestionAccept }).click();
+      const runningHeading = page.getByRole("heading", { name: COPY.workflow.runningTitle });
       await expect(runningHeading).toBeVisible({ timeout: 15_000 });
       await expect(runningHeading).toBeFocused(); // focus lands on the outcome (AC11)
       await expect(page.getByText(/Running — tracking toward/)).toBeVisible();
@@ -86,7 +87,7 @@ test.describe("workflow engine — intent → running workflow → first action 
       // Persistence: the running state survives a reload (server-derived).
       await page.reload();
       await expect(page.getByText(/Running — tracking toward/)).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByRole("button", { name: "Set your target" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: COPY.workflow.action })).toHaveCount(0);
 
       // The engine's writes are real: ONE immutable run + the goal handed off.
       const runs = await db.query(

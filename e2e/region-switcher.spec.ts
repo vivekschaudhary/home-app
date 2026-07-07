@@ -1,5 +1,6 @@
 import { type BrowserContext, type CDPSession, type Page, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "@/app/lib/copy";
 
 // WLT-27-5 — RegionSwitcher, REAL-PATH (the [real-path-integration-coverage]
 // mandate; [per-surface-vertical-test]). Drives /transactions, /dashboard,
@@ -42,11 +43,11 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 }
 
@@ -98,19 +99,19 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
 
       // ── AC-1, AC-10: switcher visible on /transactions with accessible label ──
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const switcher = page.getByLabel("Switch currency view");
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const switcher = page.getByLabel(COPY.regionSwitcher.ariaLabel);
       await expect(switcher).toBeVisible();
 
       // ── AC-7: USD is the default → only USD transactions + only USD accounts ─
-      const table = page.getByRole("table", { name: "Your transactions" });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
       await expect(table.getByText("USD Grocer")).toBeVisible();
       await expect(table.getByText("USD Market")).toBeVisible();
       await expect(table.getByText("EUR Boulangerie")).toHaveCount(0);
       await expect(table.getByText("EUR Marche")).toHaveCount(0);
       // Account-filter dropdown scoped to USD accounts only.
-      await expect(page.getByLabel("Filter by account")).toContainText("USD Checking");
-      await expect(page.getByLabel("Filter by account")).not.toContainText("EUR Savings");
+      await expect(page.getByLabel(COPY.transactionsA11y.accountFilter)).toContainText("USD Checking");
+      await expect(page.getByLabel(COPY.transactionsA11y.accountFilter)).not.toContainText("EUR Savings");
 
       // ── AC-11: switching to EUR updates the URL param ────────────────────────
       await switcher.selectOption("EUR");
@@ -121,8 +122,8 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
       await expect(table.getByText("EUR Marche")).toBeVisible();
       await expect(table.getByText("USD Grocer")).toHaveCount(0);
       await expect(table.getByText("USD Market")).toHaveCount(0);
-      await expect(page.getByLabel("Filter by account")).toContainText("EUR Savings");
-      await expect(page.getByLabel("Filter by account")).not.toContainText("USD Checking");
+      await expect(page.getByLabel(COPY.transactionsA11y.accountFilter)).toContainText("EUR Savings");
+      await expect(page.getByLabel(COPY.transactionsA11y.accountFilter)).not.toContainText("USD Checking");
 
       // Switching back to USD restores the USD scope.
       await switcher.selectOption("USD");
@@ -133,8 +134,8 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
       // Uses a custom unknown param so there's no dependency on app filter logic;
       // handleChange reads all searchParams and sets only currency, leaving the rest.
       await page.goto("/transactions?foo=keepme");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      await page.getByLabel("Switch currency view").selectOption("EUR");
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      await page.getByLabel(COPY.regionSwitcher.ariaLabel).selectOption("EUR");
       await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
       await expect(page).toHaveURL(/[?&]foo=keepme/);
 
@@ -143,17 +144,17 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
       // EUR currency filter (data-layer scoping verified by dashboard-spend-currency.test.ts).
       await page.goto("/dashboard");
       await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Switch currency view")).toBeVisible();
-      await page.getByLabel("Switch currency view").selectOption("EUR");
+      await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toBeVisible();
+      await page.getByLabel(COPY.regionSwitcher.ariaLabel).selectOption("EUR");
       await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
 
       // ── AC-1 + AC-5: switcher visible on /budget; selecting EUR sets ?currency= ───
       // Proof that the RSC will call getBudgetView(userId, 'EUR')
       // (data-layer scoping verified by budget-currency.test.ts).
       await page.goto("/budget");
-      await expect(page.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Switch currency view")).toBeVisible();
-      await page.getByLabel("Switch currency view").selectOption("EUR");
+      await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toBeVisible();
+      await page.getByLabel(COPY.regionSwitcher.ariaLabel).selectOption("EUR");
       await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
     } finally {
       await db.end();
@@ -194,20 +195,20 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
 
       // /transactions: no switcher — component returns null for single-currency users.
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Switch currency view")).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toHaveCount(0);
       // Transaction is still visible — no behavior change for single-currency users.
-      await expect(page.getByRole("table", { name: "Your transactions" }).getByText("SingleCo")).toBeVisible();
+      await expect(page.getByRole("table", { name: COPY.transactionsA11y.list }).getByText("SingleCo")).toBeVisible();
 
       // /dashboard: no switcher.
       await page.goto("/dashboard");
       await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Switch currency view")).toHaveCount(0);
+      await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toHaveCount(0);
 
       // /budget: no switcher.
       await page.goto("/budget");
-      await expect(page.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByLabel("Switch currency view")).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toHaveCount(0);
     } finally {
       await db.end();
     }
@@ -253,23 +254,23 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
 
       // parseCurrency("NOTREAL") → fails /^[A-Z]{3}$/ (5 chars) → defaults "USD".
       await page.goto("/transactions?currency=NOTREAL");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const switcher = page.getByLabel("Switch currency view");
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const switcher = page.getByLabel(COPY.regionSwitcher.ariaLabel);
       await expect(switcher).toBeVisible();
       // The RSC resolved activeCurrency = "USD", so the ledger shows USD rows.
-      const table = page.getByRole("table", { name: "Your transactions" });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
       await expect(table.getByText("USD Merchant")).toBeVisible();
       await expect(table.getByText("EUR Merchant")).toHaveCount(0);
 
       // parseCurrency("eur") → fails /^[A-Z]{3}$/ (lowercase) → defaults "USD".
       await page.goto("/transactions?currency=eur");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       await expect(table.getByText("USD Merchant")).toBeVisible({ timeout: 10_000 });
       await expect(table.getByText("EUR Merchant")).toHaveCount(0);
 
       // parseCurrency(undefined) → raw is falsy → defaults "USD". No crash on bare URL.
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       await expect(table.getByText("USD Merchant")).toBeVisible({ timeout: 10_000 });
     } finally {
       await db.end();

@@ -1,4 +1,5 @@
 import { expect, test, type CDPSession } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { expectSignedInShell, passIntentToDashboard, signOutViaShell } from "./helpers";
 
 // Full passkey MFA happy path with a WebAuthn virtual authenticator.
@@ -32,15 +33,15 @@ test.describe("passkey MFA happy path (AC1, AC2)", () => {
 
     // Sign-up credentials → mandatory enroll step
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
 
     // Enroll passkey → dashboard
     await expect(
-      page.getByRole("heading", { name: "Secure your account with a passkey" }),
+      page.getByRole("heading", { name: COPY.mfaEnroll.title }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await passIntentToDashboard(page);
     await expectSignedInShell(page);
 
@@ -48,9 +49,9 @@ test.describe("passkey MFA happy path (AC1, AC2)", () => {
     await signOutViaShell(page);
 
     // Sign in → auto passkey challenge → dashboard
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signin.cta }).click();
     await passIntentToDashboard(page);
     await expectSignedInShell(page);
   });

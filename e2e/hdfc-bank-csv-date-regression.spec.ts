@@ -26,6 +26,7 @@
 // Cleanup: fresh user per test, hard-deleted in afterEach.
 
 import { type CDPSession, expect, test } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { Client } from "pg";
 
 const RUN = process.env.E2E_PASSKEY === "1";
@@ -80,11 +81,11 @@ test.describe("HDFC Bank CSV import — DD/MM/YYYY 4-digit-year date regression 
 
     // Real AAL2 sign-up — satisfies [per-surface-vertical-test].
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(userEmail);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(userEmail);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
   });
 

@@ -1,4 +1,5 @@
 import { type CDPSession, expect, test } from "@playwright/test";
+import { COPY } from "@/app/lib/copy";
 import { expectSignedInShell, gotoSecurityViaShell, passIntentToDashboard, signOutViaShell } from "./helpers";
 
 // WLT-20 — the real-path E2E the story names (story.md "PRs": _Codex: ... renders
@@ -38,10 +39,10 @@ test.describe("the app shell under a real AAL2 session (AC1, AC3, AC6, AC7)", ()
 
     // Sign up → enroll passkey → intent front door → dashboard (AAL2).
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await passIntentToDashboard(page);
 
     // AC1/AC3 — the shell rendered for the AAL2 session (Main nav + the Dashboard
@@ -56,13 +57,13 @@ test.describe("the app shell under a real AAL2 session (AC1, AC3, AC6, AC7)", ()
 
     // AC7 — account menu → Security navigation (desktop sidebar control).
     await gotoSecurityViaShell(page);
-    await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.security.title })).toBeVisible();
     await page.goto("/dashboard");
 
     // AC6 — the mobile drawer. Shrink to a phone so the sidebar collapses to the
     // hamburger (lg:hidden ↔ lg:block).
     await page.setViewportSize({ width: 390, height: 844 });
-    const hamburger = page.getByRole("button", { name: "Open navigation menu" });
+    const hamburger = page.getByRole("button", { name: COPY.a11y.openNav });
     await expect(hamburger).toBeVisible();
 
     // Open → a focus-trapped, aria-modal Dialog with the nav + a close control.
@@ -70,7 +71,7 @@ test.describe("the app shell under a real AAL2 session (AC1, AC3, AC6, AC7)", ()
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveAttribute("aria-modal", "true");
-    await expect(page.getByRole("button", { name: "Close navigation menu" })).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.a11y.closeNav })).toBeVisible();
 
     // A nav tap navigates AND closes the drawer (onNavigate).
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accounts" }).click();
