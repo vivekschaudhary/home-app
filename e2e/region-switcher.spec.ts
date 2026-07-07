@@ -143,7 +143,7 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
       // The URL param update is the proof that the RSC will re-render with the
       // EUR currency filter (data-layer scoping verified by dashboard-spend-currency.test.ts).
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { level: 1, name: COPY.nav.dashboard })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toBeVisible();
       await page.getByLabel(COPY.regionSwitcher.ariaLabel).selectOption("EUR");
       await expect(page).toHaveURL(/[?&]currency=EUR/, { timeout: 10_000 });
@@ -202,7 +202,7 @@ test.describe("region switcher — per-currency spending surfaces (WLT-27-5)", (
 
       // /dashboard: no switcher.
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { level: 1, name: COPY.nav.dashboard })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByLabel(COPY.regionSwitcher.ariaLabel)).toHaveCount(0);
 
       // /budget: no switcher.

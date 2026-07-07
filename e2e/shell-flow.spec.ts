@@ -50,7 +50,7 @@ test.describe("the app shell under a real AAL2 session (AC1, AC3, AC6, AC7)", ()
     await expectSignedInShell(page);
     await expect(
       page
-        .getByRole("navigation", { name: "Main" })
+        .getByRole("navigation", { name: COPY.shell.navLabel })
         .getByRole("link")
         .filter({ hasText: /Dashboard|Budget & Spending|Goals|Debt payoff|Investments|Subscriptions|Accounts/ }),
     ).toHaveCount(7);
@@ -74,7 +74,7 @@ test.describe("the app shell under a real AAL2 session (AC1, AC3, AC6, AC7)", ()
     await expect(page.getByRole("button", { name: COPY.a11y.closeNav })).toBeVisible();
 
     // A nav tap navigates AND closes the drawer (onNavigate).
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accounts" }).click();
+    await page.getByRole("navigation", { name: COPY.shell.navLabel }).getByRole("link", { name: COPY.nav.accounts }).click();
     await expect(page).toHaveURL(/\/accounts/, { timeout: 15_000 });
     await expect(page.getByRole("dialog")).toBeHidden();
 

@@ -104,7 +104,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       await markSubscriptionFromLedger(page, "StreamFlix", "\\$14\\.49");
       await expect(page.getByText("★ Subscription")).toHaveCount(3);
 
@@ -273,7 +273,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       await markSubscriptionFromLedger(page, "MegaStream", "\\$19\\.99");
 
       const flagCount = await db.query(
@@ -388,7 +388,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(1);
 
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       const tuneBoxPicker = page.getByRole("button", { name: /Change the category of TuneBox \(\$10\.99\)/i }).first();
       await tuneBoxPicker.click();
       await page.getByRole("button", { name: COPY.subscriptions.unmarkAction }).click();
@@ -565,10 +565,10 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       expect(postReloadLowSeries.rows).toEqual([{ active: 0, dismissed: 4 }]);
 
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
       const clusterPlayPicker = page.getByRole("button", { name: /Change the category of ClusterPlay \(\$13\.99\)/i }).first();
       await clusterPlayPicker.click();
-      await page.getByRole("button", { name: "Mark as a subscription" }).click();
+      await page.getByRole("button", { name: COPY.subscriptions.markAction }).click();
       await expect(page.getByText("Marked as a subscription")).toBeVisible({ timeout: 15_000 });
 
       const userOwnedMerchant = await db.query(

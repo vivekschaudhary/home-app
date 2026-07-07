@@ -170,7 +170,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       // ── Dismiss new_merchant: one-tap optimistic removal then persist ──
       // aria-label = "Got it — don't flag this merchant again" (the sr-only dismiss label).
-      await page.getByRole("button", { name: "Got it — don't flag this merchant again" }).click();
+      await page.getByRole("button", { name: COPY.dashboardIntelligence.anomalyDismissNewMerchantSrLabel }).click();
       // Optimistic: row disappears immediately on the client.
       await expect(page.getByText("New merchant: Debut Merchant Co")).toHaveCount(0);
 
@@ -197,7 +197,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       // ── Investigate category_spike: navigates to ledger with correct filters ──
       // Only one "See transactions" button remains at this point.
-      await page.getByRole("button", { name: "See transactions" }).click();
+      await page.getByRole("button", { name: COPY.dashboardIntelligence.anomalyInvestigate }).click();
       await expect(page).toHaveURL(
         new RegExp(`/transactions\\?.*category=food_and_drink.*month=${spikeMonth}`),
         { timeout: 10_000 },

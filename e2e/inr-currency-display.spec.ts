@@ -98,9 +98,9 @@ test.describe("INR currency display regressions", () => {
 
       // Navigate to the INR currency view.
       await page.goto("/transactions?currency=INR");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
 
-      const table = page.getByRole("table", { name: "Your transactions" });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
 
       // The INR transaction's merchant should be visible.
       await expect(table.getByText("Chai Wala")).toBeVisible({ timeout: 10_000 });
@@ -174,15 +174,15 @@ test.describe("INR currency display regressions", () => {
 
       // ── Start on the USD view (default) ──────────────────────────────────────
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
 
-      const table = page.getByRole("table", { name: "Your transactions" });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
       // USD merchant visible; INR merchant not in USD view.
       await expect(table.getByText("USD Merchant")).toBeVisible({ timeout: 10_000 });
       await expect(table.getByText("INR Merchant")).toHaveCount(0);
 
       // ── Switch to INR via the RegionSwitcher ─────────────────────────────────
-      const switcher = page.getByLabel("Switch currency view");
+      const switcher = page.getByLabel(COPY.regionSwitcher.ariaLabel);
       await expect(switcher).toBeVisible();
       await switcher.selectOption("INR");
       await expect(page).toHaveURL(/[?&]currency=INR/, { timeout: 10_000 });
@@ -253,12 +253,12 @@ test.describe("INR currency display regressions", () => {
 
       // Start on USD view — USD transaction visible.
       await page.goto("/transactions");
-      await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
-      const table = page.getByRole("table", { name: "Your transactions" });
+      await expect(page.getByRole("heading", { name: COPY.transactions.title })).toBeVisible({ timeout: 15_000 });
+      const table = page.getByRole("table", { name: COPY.transactionsA11y.list });
       await expect(table.getByText("USD Solo Shop")).toBeVisible({ timeout: 10_000 });
 
       // Switch to INR — no INR transactions; the USD row must NOT appear (no stale state).
-      await page.getByLabel("Switch currency view").selectOption("INR");
+      await page.getByLabel(COPY.regionSwitcher.ariaLabel).selectOption("INR");
       await expect(page).toHaveURL(/[?&]currency=INR/, { timeout: 10_000 });
       await expect(table.getByText("USD Solo Shop")).toHaveCount(0, { timeout: 10_000 });
     } finally {

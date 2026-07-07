@@ -82,7 +82,7 @@ test.describe("passkey AAL2 renewal (gated real-path)", () => {
     // persist that renewal on a read-only path.
     await waitPastBoundary(Math.max(halfLife + 1, 2));
     await page.goto("/settings/security");
-    await expect(page.getByRole("heading", { name: "Security" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: COPY.security.title })).toBeVisible({ timeout: 15_000 });
 
     // Now cross the ORIGINAL TTL boundary from first mint. If the middleware
     // renewal did not persist, this navigation would bounce to /sign-in.
@@ -123,7 +123,7 @@ test.describe("passkey AAL2 renewal (gated real-path)", () => {
       // User 1 stays active and renews via middleware on a real authed nav.
       await waitPastBoundary(Math.max(halfLife + 1, 2));
       await activePage.goto("/settings/security");
-      await expect(activePage.getByRole("heading", { name: "Security" })).toBeVisible({ timeout: 15_000 });
+      await expect(activePage.getByRole("heading", { name: COPY.security.title })).toBeVisible({ timeout: 15_000 });
 
       // Let the original mint boundary pass for BOTH users. Only user 1 should
       // still have a live AAL2 marker because user 2 never navigated.

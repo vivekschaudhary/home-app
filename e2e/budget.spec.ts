@@ -203,7 +203,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await autoAssignTransfersForUser(createServiceSupabase(), otherUserId);
 
       await otherPage.goto("/budget");
-      await expect(otherPage.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText(COPY.budgetTransfers.groupLabel)).toBeVisible();
       await expect(otherPage.getByRole("button", { name: /Transfers & Payments, \$111\.00, not counted as spending/i })).toBeVisible();
       await expect(otherPage.getByText("Loan Payments")).toHaveCount(0);

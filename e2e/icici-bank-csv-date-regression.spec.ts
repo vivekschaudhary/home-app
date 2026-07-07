@@ -79,7 +79,7 @@ test.describe("ICICI Bank CSV import — 2-digit year date regression", () => {
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     await page.goto(HARNESS_URL);
-    await expect(page.getByRole("heading", { name: "Upload your CSV" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step1Title })).toBeVisible({ timeout: 10_000 });
   });
 
   test.afterEach(async () => {
@@ -113,32 +113,32 @@ test.describe("ICICI Bank CSV import — 2-digit year date regression", () => {
     });
 
     // Step 1: upload ICICI Bank CSV.
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "icici-statement.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(ICICI_CSV_DDMMYY),
     });
-    await expect(page.getByText("2 rows found")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "2"))).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
     // Step 2: map columns — use split debit/credit mode (ICICI Bank format).
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Narration");
-    await page.getByLabel("Split debit/credit columns").click();
-    await page.getByLabel("Debit column").selectOption("Withdrawal Amt.");
-    await page.getByLabel("Credit column").selectOption("Deposit Amt.");
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Narration");
+    await page.getByLabel(COPY.csvWizard.splitToggleLabel).click();
+    await page.getByLabel(COPY.csvWizard.mapDebit).selectOption("Withdrawal Amt.");
+    await page.getByLabel(COPY.csvWizard.mapCredit).selectOption("Deposit Amt.");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
     // Step 3: preview.
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
     // Step 4: confirm and import.
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await page.getByRole("button", { name: "Import 2 transactions" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "2") }).click();
 
-    await expect(page.getByText("2 transactions imported, 0 already seen.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "2").replace("{superseded}", "0"))).toBeVisible({ timeout: 10_000 });
 
     // Verify the API received ISO dates — not raw "16/04/25".
     // Before fix: occurredOn would be "16/04/25" → API rejects with 400.
@@ -170,27 +170,27 @@ test.describe("ICICI Bank CSV import — 2-digit year date regression", () => {
       });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "ambiguous-date.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(AMBIGUOUS_MMDDYY_CSV),
     });
-    await expect(page.getByText("1 rows found")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "1"))).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await page.getByRole("button", { name: "Import 1 transactions" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }).click();
 
-    await expect(page.getByText("1 transactions imported, 0 already seen.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(COPY.csvWizard.successSummary.replace("{inserted}", "1").replace("{superseded}", "0"))).toBeVisible({ timeout: 10_000 });
 
     // "07/04/25": both ≤ 12 → MM/DD/YY fallback → 2025-07-04.
     expect(capturedBody).not.toBeNull();
@@ -208,33 +208,33 @@ test.describe("ICICI Bank CSV import — 2-digit year date regression", () => {
       route.fulfill({ status: 400, contentType: "application/json", body: '{"error":"validation"}' });
     });
 
-    await page.getByLabel("Select a CSV file").setInputFiles({
+    await page.getByLabel(COPY.csvWizard.fileLabel).setInputFiles({
       name: "bad-dates.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(UNPARSEABLE_DATE_CSV),
     });
-    await expect(page.getByText("1 rows found")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(COPY.csvWizard.rowCountInfo.replace("{count}", "1"))).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Map columns" })).toBeVisible();
-    await page.getByLabel("Date column").selectOption("Date");
-    await page.getByLabel("Description column").selectOption("Description");
-    await page.getByLabel("Amount column").selectOption("Amount");
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step2Title })).toBeVisible();
+    await page.getByLabel(COPY.csvWizard.mapDate).selectOption("Date");
+    await page.getByLabel(COPY.csvWizard.mapDescription).selectOption("Description");
+    await page.getByLabel(COPY.csvWizard.mapAmount).selectOption("Amount");
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step3Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.next }).click();
 
-    await expect(page.getByRole("heading", { name: "Confirm import" })).toBeVisible();
-    await page.getByRole("button", { name: "Import 1 transactions" }).click();
+    await expect(page.getByRole("heading", { name: COPY.csvWizard.step4Title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.csvWizard.importCta.replace("{count}", "1") }).click();
 
     // Server error copy must appear (AC-9 discriminated error path).
-    await expect(page.getByText("Something went wrong on our end — please try again.")).toBeVisible({
+    await expect(page.getByText(COPY.csvWizard.errorServer)).toBeVisible({
       timeout: 10_000,
     });
     // Network error copy must NOT appear — error is discriminated from network failure.
-    await expect(page.getByText("Upload failed — please try again.")).not.toBeVisible();
+    await expect(page.getByText(COPY.csvWizard.errorNetwork)).not.toBeVisible();
     // Retry button replaces the import button (AC-9).
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("button", { name: COPY.csvWizard.retry })).toBeVisible();
   });
 });
