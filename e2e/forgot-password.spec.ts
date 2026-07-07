@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type CDPSession } from "@playwright/test";
 import { expectSignedInShell, passIntentToDashboard, signOutViaShell } from "./helpers";
+import { COPY } from "../app/lib/copy";
 
 const RUN =
   process.env.E2E_PASSKEY === "1" &&
@@ -41,10 +42,10 @@ test.describe("forgot password recovery (WLT-14)", () => {
     const newPassword = "correct horse battery staple again";
 
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(oldPassword);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(oldPassword);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await passIntentToDashboard(page);
     await expectSignedInShell(page);
 
@@ -62,26 +63,26 @@ test.describe("forgot password recovery (WLT-14)", () => {
 
     await page.goto(actionLink!);
     await expect(page).toHaveURL(/\/reset/, { timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: COPY.reset.title })).toBeVisible();
 
-    await page.getByLabel("New password").fill(newPassword);
-    await page.getByRole("button", { name: "Set new password" }).click();
-    await expect(page.getByRole("heading", { name: "Your password's updated" })).toBeVisible();
+    await page.getByLabel(COPY.reset.passwordLabel).fill(newPassword);
+    await page.getByRole("button", { name: COPY.reset.submit }).click();
+    await expect(page.getByRole("heading", { name: COPY.reset.doneTitle })).toBeVisible();
     await expect(page.getByText(/still use your passkey/)).toBeVisible();
 
-    await page.getByRole("link", { name: "Go to sign in" }).click();
+    await page.getByRole("link", { name: COPY.reset.doneCta }).click();
     await expect(page).toHaveURL(/\/sign-in/);
 
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(oldPassword);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(oldPassword);
+    await page.getByRole("button", { name: COPY.signin.cta }).click();
     await expect(
-      page.getByText("That email and password combination doesn't match our records. Try again."),
+      page.getByText(COPY.errors.invalidCredentials),
     ).toBeVisible();
 
-    await page.getByLabel("Password").fill(newPassword);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
+    await page.getByLabel(COPY.signup.passwordLabel).fill(newPassword);
+    await page.getByRole("button", { name: COPY.signin.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaChallenge.title })).toBeVisible();
 
     await passIntentToDashboard(page);
     await expectSignedInShell(page);

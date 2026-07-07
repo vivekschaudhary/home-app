@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type CDPSession, type Page } from "@playwright/test";
 import { expectSignedInShell, passIntentToDashboard } from "./helpers";
+import { COPY } from "../app/lib/copy";
 
 // Real-path AAL2 renewal proof for PR #104/#107 on commit 1ead679:
 //   • ACTIVE session: browsing past the original TTL boundary stays signed in
@@ -41,11 +42,11 @@ async function attachVirtualAuthenticator(context: BrowserContext, page: Page): 
 
 async function signUpToAal2(page: Page, email: string): Promise<void> {
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(PASSWORD);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await passIntentToDashboard(page);
   await expectSignedInShell(page);
 }
@@ -81,7 +82,7 @@ test.describe("passkey AAL2 renewal (gated real-path)", () => {
     // persist that renewal on a read-only path.
     await waitPastBoundary(Math.max(halfLife + 1, 2));
     await page.goto("/settings/security");
-    await expect(page.getByRole("heading", { name: "Security" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: COPY.security.title })).toBeVisible({ timeout: 15_000 });
 
     // Now cross the ORIGINAL TTL boundary from first mint. If the middleware
     // renewal did not persist, this navigation would bounce to /sign-in.
@@ -122,7 +123,7 @@ test.describe("passkey AAL2 renewal (gated real-path)", () => {
       // User 1 stays active and renews via middleware on a real authed nav.
       await waitPastBoundary(Math.max(halfLife + 1, 2));
       await activePage.goto("/settings/security");
-      await expect(activePage.getByRole("heading", { name: "Security" })).toBeVisible({ timeout: 15_000 });
+      await expect(activePage.getByRole("heading", { name: COPY.security.title })).toBeVisible({ timeout: 15_000 });
 
       // Let the original mint boundary pass for BOTH users. Only user 1 should
       // still have a live AAL2 marker because user 2 never navigated.

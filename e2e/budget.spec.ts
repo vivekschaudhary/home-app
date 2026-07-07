@@ -2,6 +2,7 @@ import { type BrowserContext, type CDPSession, type Page, expect, test } from "@
 import { Client } from "pg";
 import { createServiceSupabase } from "@vc1023/passkey-2fa";
 import { applyAllRulesForUser, autoAssignTransfersForUser } from "@wealth/db/categories";
+import { COPY } from "../app/lib/copy";
 
 // WLT-21-1 — Budget & Spending, REAL-PATH (the [real-path-integration-coverage]
 // mandate; the #36 class + the owner-isolation AC12). Drives the actual /budget
@@ -47,11 +48,11 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 }
 
@@ -105,27 +106,27 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await autoAssignTransfersForUser(createServiceSupabase(), userId);
 
       await page.goto("/budget");
-      await expect(page.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Transfers & Payments")).toBeVisible();
-      await expect(page.getByText("Not counted as spending")).toBeVisible();
+      await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.budgetTransfers.groupLabel)).toBeVisible();
+      await expect(page.getByText(COPY.budgetTransfers.groupCaption)).toBeVisible();
       await expect(page.getByRole("button", { name: /Show the transactions in Loan Payments this month \(\$800\.00\)/ })).toBeVisible({
         timeout: 15_000,
       });
       await expect(page.getByRole("button", { name: /Transfers & Payments, \$350\.00, not counted as spending/i })).toBeVisible();
 
       await page.getByRole("button", { name: /Show the last 12 months of Loan Payments spend/ }).click();
-      await expect(page.getByText("Monthly Loan Payments spend — last 12 months")).toBeVisible();
+      await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Loan Payments"))).toBeVisible();
       await expect(page.getByText("Most: $800.00")).toBeVisible(); // prior CC payment stays excluded from the max
 
       await page.getByRole("button", { name: /Transfers & Payments, \$350\.00, not counted as spending/i }).click();
-      await expect(page.getByText("What's in Transfers & Payments this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Transfers & Payments"))).toBeVisible();
       await expect(page.getByText("Between Accounts")).toBeVisible();
       await expect(page.getByText("Visa Payment")).toBeVisible();
       await expect(page.getByText("$350.00")).toBeVisible();
 
       await page.getByRole("button", { name: /Change the category of Visa Payment \(\$150\.00\).*Transfers & Payments/i }).click();
       await page.getByRole("button", { name: /^Loan Payments$/ }).click();
-      await expect(page.getByText("Moved to Loan Payments — counts as spending again")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.budgetRecat.savedIncluded.replace("{category}", "Loan Payments"))).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$200.00")).toBeVisible(); // only the transfer remains excluded
       await expect(page.getByText("Visa Payment")).toHaveCount(0);
 
@@ -202,8 +203,8 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await autoAssignTransfersForUser(createServiceSupabase(), otherUserId);
 
       await otherPage.goto("/budget");
-      await expect(otherPage.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
-      await expect(otherPage.getByText("Transfers & Payments")).toBeVisible();
+      await expect(otherPage.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByText(COPY.budgetTransfers.groupLabel)).toBeVisible();
       await expect(otherPage.getByRole("button", { name: /Transfers & Payments, \$111\.00, not counted as spending/i })).toBeVisible();
       await expect(otherPage.getByText("Loan Payments")).toHaveCount(0);
       await expect(otherPage.getByText("Visa Payment Updated")).toHaveCount(0);
@@ -265,16 +266,16 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       );
 
       await page.goto("/budget");
-      await expect(page.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Groceries")).toBeVisible();
       await expect(page.getByRole("button", { name: /Show the transactions in Groceries this month \(\$2,002\.00\)/ })).toBeVisible();
 
       await page.getByRole("button", { name: /Show the last 12 months of Groceries spend/ }).click();
-      await expect(page.getByText("Monthly Groceries spend — last 12 months")).toBeVisible();
+      await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Groceries"))).toBeVisible();
       await expect(page.getByText("Most: $3,000.00")).toBeVisible();
 
       await page.getByRole("button", { name: /Show the transactions in Groceries this month \(\$2,002\.00\)/ }).click();
-      await expect(page.getByText("What's in Groceries this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Groceries"))).toBeVisible();
       const drill = page.getByRole("table", { name: "Transactions in Groceries this month" });
       await expect(drill.getByText("Budget Cap Grocer 0001")).toBeVisible();
       await expect(drill.getByText(`Budget Cap Grocer ${String(CURRENT_MONTH_COUNT).padStart(4, "0")}`)).toBeVisible();
@@ -342,16 +343,16 @@ test.describe("budget & spending — recommended/actual render + set + persist (
 
       // The real read path: authenticated RSC → getBudgetView → RLS → rendered rows.
       await page.goto("/budget");
-      await expect(page.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       // recommended (own-history median, untrimmed essential) + this-month actual
       await expect(page.getByText("$500.00").first()).toBeVisible();
       await expect(page.getByText("$520.00")).toBeVisible();
 
       // Set a $500 budget → over by $20 (520 > 500). The editor prefills the
       // recommendation, so Save commits 500.
-      await page.getByRole("button", { name: "Set budget" }).click();
-      await page.getByRole("button", { name: "Save" }).click();
-      await expect(page.getByText("Budget saved.")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.budget.setCta }).click();
+      await page.getByRole("button", { name: COPY.budget.saveCta }).click();
+      await expect(page.getByText(COPY.budget.savedToast)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(/\$20\.00 over/)).toBeVisible();
 
       // Reload → the dollar budget PERSISTED (real route → RLS write → re-read).
@@ -360,14 +361,14 @@ test.describe("budget & spending — recommended/actual render + set + persist (
 
       // Switch the SAME row to a PERCENT budget: 50% of the typical monthly spend
       // (median of trailing totals 400 + 600 = $500) → a $250 cap → over by $270.
-      await page.getByRole("button", { name: "Edit" }).click();
-      await page.getByRole("button", { name: "%" }).click();
-      const pct = page.getByLabel("Monthly budget for Food And Drink");
+      await page.getByRole("button", { name: COPY.budget.editCta }).click();
+      await page.getByRole("button", { name: COPY.budget.togglePercent }).click();
+      const pct = page.getByLabel(COPY.budgetA11y.budgetInput.replace("{category}", "Food And Drink"));
       await pct.fill("50");
       // the inline resolved cap (effective-cap path)
       await expect(page.getByText(/50% of your typical monthly spending ≈ \$250\.00\/mo/)).toBeVisible();
-      await page.getByRole("button", { name: "Save" }).click();
-      await expect(page.getByText("Budget saved.")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.budget.saveCta }).click();
+      await expect(page.getByText(COPY.budget.savedToast)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(/\$270\.00 over/)).toBeVisible(); // 520 vs the $250 cap
 
       // Reload → the PERCENT-backed state persists through session → route → RLS → re-read.
@@ -379,7 +380,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // from the REAL series (it only appears when the owner-scoped read produced
       // ≥1 month of spend — the RSC→RLS→render path).
       await page.getByRole("button", { name: /Show the last 12 months/ }).first().click();
-      await expect(page.getByText("Monthly Food And Drink spend — last 12 months")).toBeVisible();
+      await expect(page.getByText(COPY.budgetYear.caption.replace("{category}", "Food And Drink"))).toBeVisible();
       // the visible "Most: $X" label proves the panel drew the REAL series (max of 400/600/520)
       await expect(page.getByText("Most: $600.00")).toBeVisible();
 
@@ -387,8 +388,8 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // through the real session → RLS → render path. The seeded current-month
       // debit is $520; the drill Total reconciles to the row number.
       await page.getByRole("button", { name: /Show the transactions in Food And Drink this month/ }).click();
-      await expect(page.getByText("What's in Food And Drink this month")).toBeVisible();
-      await expect(page.getByText("Total")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Food And Drink"))).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.totalLabel)).toBeVisible();
       // $520.00 shows as the row amount, the line item, and the Total — all reconciling
       await expect(page.getByText("$520.00").first()).toBeVisible();
       await expect(page.getByText("User One Market")).toBeVisible();
@@ -397,24 +398,24 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // month transaction into it through the real UI path. The source drill drops
       // to empty; reload proves the budget row + destination drill reconcile.
       await page.getByRole("button", { name: /Change the category of User One Market/ }).click();
-      await expect(page.getByText("+ New category")).toBeVisible();
-      await expect(page.getByText("What's in Food And Drink this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetRecat.newCategory)).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Food And Drink"))).toBeVisible();
       await expect(page.getByText("User One Market")).toBeVisible();
-      await page.getByText("+ New category").click();
-      await expect(page.getByLabel("Category name")).toBeVisible();
-      await expect(page.getByText("What's in Food And Drink this month")).toBeVisible();
+      await page.getByText(COPY.budgetRecat.newCategory).click();
+      await expect(page.getByLabel(COPY.budgetRecat.newCategoryNameLabel)).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Food And Drink"))).toBeVisible();
       await expect(page.getByText("User One Market")).toBeVisible();
-      await page.getByLabel("Category name").fill("Rent");
-      await page.getByRole("button", { name: "Create" }).click();
-      await expect(page.getByText("Moved to Rent")).toBeVisible();
-      await expect(page.getByText("No transactions in Food And Drink this month.")).toBeVisible();
+      await page.getByLabel(COPY.budgetRecat.newCategoryNameLabel).fill("Rent");
+      await page.getByRole("button", { name: COPY.budgetRecat.createSave }).click();
+      await expect(page.getByText(COPY.budgetRecat.saved.replace("{category}", "Rent"))).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.empty.replace("{category}", "Food And Drink"))).toBeVisible();
 
       await page.goto("/budget");
       await expect(page.getByText("Rent")).toBeVisible();
       await expect(page.getByRole("button", { name: /Show the transactions in Rent this month/ })).toBeVisible();
       await expect(page.getByRole("button", { name: /Show the transactions in Food And Drink this month/ })).toHaveCount(0);
       await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
-      await expect(page.getByText("What's in Rent this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Rent"))).toBeVisible();
       await expect(page.getByText("User One Market")).toBeVisible();
       await expect(page.getByText("$520.00").first()).toBeVisible();
 
@@ -449,14 +450,14 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // success names the breadth; budget/drill reconcile through the real read
       // path, and the DB proves the PRIOR-MONTH match was backfilled too.
       await page.getByRole("button", { name: /Show the transactions in Shopping this month/ }).click();
-      await expect(page.getByText("What's in Shopping this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Shopping"))).toBeVisible();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
       await expect(page.getByText("$170.00")).toBeVisible();
       await page.getByRole("button", { name: /Change the category of Corner Hardware/ }).first().click();
-      await page.getByLabel("Always categorize Corner Hardware this way").check();
+      await page.getByLabel(COPY.budgetRemember.rememberLabel.replace("{merchant}", "Corner Hardware")).check();
       await page.getByRole("button", { name: /^Rent$/ }).click();
-      await expect(page.getByText("Now categorizing Corner Hardware as Rent — updated 3 transactions")).toBeVisible();
-      await expect(page.getByText("No transactions in Shopping this month.")).toBeVisible();
+      await expect(page.getByText(COPY.budgetRemember.successMany.replace("{merchant}", "Corner Hardware").replace("{category}", "Rent").replace("{count}", "3"))).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.empty.replace("{category}", "Shopping"))).toBeVisible();
 
       const rentCategory = await db.query("select id from categories where user_id = $1 and name = 'Rent'", [userId]);
       expect(rentCategory.rows).toHaveLength(1);
@@ -478,7 +479,7 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await page.goto("/budget");
       await expect(page.getByRole("button", { name: /Show the transactions in Shopping this month/ })).toHaveCount(0);
       await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
-      await expect(page.getByText("What's in Rent this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Rent"))).toBeVisible();
       await expect(page.getByText("User One Market Updated")).toBeVisible();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
       await expect(page.getByText("$690.00")).toBeVisible(); // 520 + 130 + 40
@@ -486,17 +487,17 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       // AC3: the user's explicit one-off override beats the merchant rule on
       // this transaction, even after the rule exists.
       await page.getByRole("button", { name: /Change the category of Corner Hardware/ }).last().click();
-      await page.getByText("+ New category").click();
-      await page.getByLabel("Category name").fill("Utilities");
-      await page.getByRole("button", { name: "Create" }).click();
-      await expect(page.getByText("Moved to Utilities")).toBeVisible();
+      await page.getByText(COPY.budgetRecat.newCategory).click();
+      await page.getByLabel(COPY.budgetRecat.newCategoryNameLabel).fill("Utilities");
+      await page.getByRole("button", { name: COPY.budgetRecat.createSave }).click();
+      await expect(page.getByText(COPY.budgetRecat.saved.replace("{category}", "Utilities"))).toBeVisible();
 
       await page.goto("/budget");
       await page.getByRole("button", { name: /Show the transactions in Rent this month/ }).click();
       await expect(page.getByText("User One Market Updated")).toBeVisible();
       await expect(page.getByText("$650.00")).toBeVisible(); // 520 + 130
       await page.getByRole("button", { name: /Show the transactions in Utilities this month/ }).click();
-      await expect(page.getByText("What's in Utilities this month")).toBeVisible();
+      await expect(page.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Utilities"))).toBeVisible();
       await expect(page.getByText("Corner Hardware")).toBeVisible();
       await expect(page.getByText("$40.00").first()).toBeVisible();
 
@@ -563,10 +564,10 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       );
 
       await otherPage.goto("/budget");
-      await expect(otherPage.getByRole("heading", { name: "Budget & Spending" })).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByRole("heading", { name: COPY.budget.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText("$111.11")).toBeVisible();
       await otherPage.getByRole("button", { name: /Show the transactions in Shopping this month/ }).click();
-      await expect(otherPage.getByText("What's in Shopping this month")).toBeVisible();
+      await expect(otherPage.getByText(COPY.budgetDrill.panelHeading.replace("{category}", "Shopping"))).toBeVisible();
       await expect(otherPage.getByText("Other Corner Label")).toBeVisible();
       await expect(otherPage.getByText("$111.11").first()).toBeVisible();
       await expect(otherPage.getByText("User One Market Updated")).toHaveCount(0);
@@ -576,16 +577,16 @@ test.describe("budget & spending — recommended/actual render + set + persist (
       await otherPage.getByRole("button", { name: /Change the category of Other Corner Label/ }).click();
       await expect(otherPage.getByText(/^Rent$/)).toHaveCount(0);
       await expect(otherPage.getByText(/^Utilities$/)).toHaveCount(0);
-      await otherPage.getByText("+ New category").click();
-      await otherPage.getByLabel("Category name").fill("Travel");
-      await otherPage.getByRole("button", { name: "Create" }).click();
-      await expect(otherPage.getByText("Moved to Travel")).toBeVisible();
+      await otherPage.getByText(COPY.budgetRecat.newCategory).click();
+      await otherPage.getByLabel(COPY.budgetRecat.newCategoryNameLabel).fill("Travel");
+      await otherPage.getByRole("button", { name: COPY.budgetRecat.createSave }).click();
+      await expect(otherPage.getByText(COPY.budgetRecat.saved.replace("{category}", "Travel"))).toBeVisible();
 
       await otherPage.getByRole("button", { name: /Change the category of Other Corner Label/ }).click();
-      await otherPage.getByLabel("Always categorize Other Corner Label this way").check();
+      await otherPage.getByLabel(COPY.budgetRemember.rememberLabel.replace("{merchant}", "Other Corner Label")).check();
       await otherPage.getByRole("button", { name: /^Travel$/ }).click();
-      await expect(otherPage.getByText("Now categorizing Other Corner Label as Travel — updated 1 transaction")).toBeVisible();
-      await expect(otherPage.getByText("No transactions in Shopping this month.")).toBeVisible();
+      await expect(otherPage.getByText(COPY.budgetRemember.successOne.replace("{merchant}", "Other Corner Label").replace("{category}", "Travel"))).toBeVisible();
+      await expect(otherPage.getByText(COPY.budgetDrill.empty.replace("{category}", "Shopping"))).toBeVisible();
 
       // User 2's same-entity rule is isolated: reloading user 1 still shows
       // the merchant under Rent, not Travel, and never leaks user 2's row.

@@ -1,5 +1,6 @@
 import { type CDPSession, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "../app/lib/copy";
 
 // WLT-16 / WLT-17 — the "since last time" recap, REAL-PATH (the
 // [real-path-integration-coverage] mandate; the #36 class). Drives the actual
@@ -45,18 +46,18 @@ test.describe("since-last-time recap — movement + target progress + spending (
 
     // Sign up + passkey → intent front door → declare a mapped intent → dashboard.
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
     await page.getByRole("radio", { name: "See all my money in one place" }).check();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("heading", { name: "Got it. We're putting your plan together." })).toBeVisible({
+    await page.getByRole("button", { name: COPY.intent.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.intent.doneTitle })).toBeVisible({
       timeout: 15_000,
     });
-    await page.getByRole("button", { name: "I'll do that later" }).click();
+    await page.getByRole("button", { name: COPY.intent.doneSecondary }).click();
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 
     const db = new Client({ connectionString: DB_URL });
@@ -101,7 +102,7 @@ test.describe("since-last-time recap — movement + target progress + spending (
 
       // Reload → the recap reads ALL of the above through the real session path.
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Since last time" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.recap.heading })).toBeVisible({ timeout: 15_000 });
       // movement (from net_worth_snapshots, owner-SELECT)
       await expect(page.getByText("Up $420 since last week")).toBeVisible();
       // progress toward target (live net worth vs the target just set)
@@ -123,8 +124,8 @@ test.describe("since-last-time recap — movement + target progress + spending (
         [userId, checkingId, JSON.stringify({ amount: 480, category: "Groceries", date: isoDay(-1) }), isoDay(-1)],
       );
       await page.reload();
-      // The "Worth a look" callout outranks the target action (suppressed).
-      await expect(page.getByText("Worth a look")).toBeVisible({ timeout: 15_000 });
+      // The COPY.anomaly.heading callout outranks the target action (suppressed).
+      await expect(page.getByText(COPY.anomaly.heading)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(/larger-than-usual charge: \$480 in Groceries/)).toBeVisible();
       await expect(page.getByRole("button", { name: "Aim higher?" })).toHaveCount(0);
       // AC6: surfacing it (open→surfaced) emits anomaly_surfaced.
@@ -135,10 +136,10 @@ test.describe("since-last-time recap — movement + target progress + spending (
       expect(surfaced.rows[0].n).toBeGreaterThanOrEqual(1);
 
       // Dismiss → quiet status change (no run). Callout gone after reload (real persist).
-      await page.getByRole("button", { name: "Dismiss" }).click();
-      await expect(page.getByText("Worth a look")).toHaveCount(0);
+      await page.getByRole("button", { name: COPY.anomaly.dismissCta }).click();
+      await expect(page.getByText(COPY.anomaly.heading)).toHaveCount(0);
       await page.reload();
-      await expect(page.getByText("Worth a look")).toHaveCount(0);
+      await expect(page.getByText(COPY.anomaly.heading)).toHaveCount(0);
       const dismissed = await db.query("select status from anomalies where dedup_key = 'large_charge:e2e-1'");
       expect(dismissed.rows).toEqual([{ status: "dismissed" }]);
       // AC6: Dismiss emits anomaly_dismissed (and writes NO workflow_run).
@@ -156,8 +157,8 @@ test.describe("since-last-time recap — movement + target progress + spending (
       );
       await page.reload();
       await expect(page.getByText(/account is running low: \$40/)).toBeVisible({ timeout: 15_000 });
-      await page.getByRole("button", { name: "Review it" }).click();
-      await expect(page.getByText("Thanks — noted.")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.anomaly.reviewCta }).click();
+      await expect(page.getByText(COPY.anomaly.acked)).toBeVisible({ timeout: 15_000 });
 
       const acted = await db.query("select status from anomalies where dedup_key = 'low_balance:e2e-2'");
       expect(acted.rows).toEqual([{ status: "acted" }]);
