@@ -19,6 +19,7 @@
 
 import { type BrowserContext, type CDPSession, type Page, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "../app/lib/copy";
 
 const RUN = process.env.E2E_PASSKEY === "1";
 const DB_URL = process.env.SUPABASE_DB_URL;
@@ -56,18 +57,18 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
   await page.getByRole("radio", { name: "See all my money in one place" }).check();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: COPY.intent.cta }).click();
   await expect(
-    page.getByRole("heading", { name: "Got it. We're putting your plan together." }),
+    page.getByRole("heading", { name: COPY.intent.doneTitle }),
   ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "I'll do that later" }).click();
+  await page.getByRole("button", { name: COPY.intent.doneSecondary }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 }
 
@@ -155,7 +156,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       // ── Real-path render: readDashboardAnomalies reads through the RLS session ──
       await page.reload();
-      await expect(page.getByText("Flagged for review")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyPanelTitle)).toBeVisible({ timeout: 15_000 });
       // category_spike (attention) is ordered before new_merchant (info) — both present.
       await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toBeVisible();
       await expect(page.getByText("New merchant: Debut Merchant Co")).toBeVisible();
@@ -169,7 +170,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       // ── Dismiss new_merchant: one-tap optimistic removal then persist ──
       // aria-label = "Got it — don't flag this merchant again" (the sr-only dismiss label).
-      await page.getByRole("button", { name: "Got it — don't flag this merchant again" }).click();
+      await page.getByRole("button", { name: COPY.dashboardIntelligence.anomalyDismissNewMerchantSrLabel }).click();
       // Optimistic: row disappears immediately on the client.
       await expect(page.getByText("New merchant: Debut Merchant Co")).toHaveCount(0);
 
@@ -196,7 +197,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       // ── Investigate category_spike: navigates to ledger with correct filters ──
       // Only one "See transactions" button remains at this point.
-      await page.getByRole("button", { name: "See transactions" }).click();
+      await page.getByRole("button", { name: COPY.dashboardIntelligence.anomalyInvestigate }).click();
       await expect(page).toHaveURL(
         new RegExp(`/transactions\\?.*category=food_and_drink.*month=${spikeMonth}`),
         { timeout: 10_000 },
@@ -226,7 +227,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       await expect(page.getByText(/Food And Drink is on pace to run 2× your usual amount/)).toHaveCount(0);
 
       // Once all anomalies are dismissed, the "nothing unusual" empty state renders.
-      await expect(page.getByText("Nothing unusual this month.")).toBeVisible();
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyEmptyNoAnomalies)).toBeVisible();
 
       // DB: category_spike dismissed.
       const csStatus = await db.query(
@@ -280,7 +281,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       }
 
       await otherPage.reload();
-      await expect(otherPage.getByText("Flagged for review")).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByText(COPY.dashboardIntelligence.anomalyPanelTitle)).toBeVisible({ timeout: 15_000 });
       // User B sees their own anomaly.
       await expect(otherPage.getByText("New merchant: User B Merchant")).toBeVisible();
       // User B does NOT see user A's anomalies (cross-tenant isolation via RLS).
@@ -297,7 +298,7 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
   });
 
   // Empty-state scenario: a user with < 2 months of debit history sees the
-  // "We'll surface anomalies as you build history." copy, not the panel.
+  // COPY.dashboardIntelligence.anomalyEmptyNoHistory copy, not the panel.
   test("<2 months of debit history → empty-no-history state renders, no panel heading", async ({
     page,
     context,
@@ -331,11 +332,11 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
 
       await page.reload();
       // monthsOfHistory = 1 < 2 → AnomalyPanel renders the no-history empty state.
-      await expect(page.getByText("We'll surface anomalies as you build history.")).toBeVisible({
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyEmptyNoHistory)).toBeVisible({
         timeout: 15_000,
       });
-      // "Flagged for review" heading must NOT appear (no anomalies to surface).
-      await expect(page.getByText("Flagged for review")).toHaveCount(0);
+      // COPY.dashboardIntelligence.anomalyPanelTitle heading must NOT appear (no anomalies to surface).
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyPanelTitle)).toHaveCount(0);
     } finally {
       await db.end();
     }
@@ -415,9 +416,9 @@ test.describe("anomaly panel — real auth→RLS→render + dismiss + investigat
       seededAnomIds.push(...(anmRes.rows as Array<{ id: string }>).map((r) => r.id));
 
       await page.reload();
-      await expect(page.getByText("Flagged for review")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyPanelTitle)).toBeVisible({ timeout: 15_000 });
       // null merchantName → anomalyKindNewMerchantUnknown fallback copy.
-      await expect(page.getByText("New merchant — we couldn't identify it")).toBeVisible();
+      await expect(page.getByText(COPY.dashboardIntelligence.anomalyKindNewMerchantUnknown)).toBeVisible();
       // Must NOT crash or show raw error content.
       await expect(page.getByText("Error")).toHaveCount(0);
     } finally {

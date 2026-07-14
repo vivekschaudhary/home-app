@@ -2,6 +2,7 @@ import { type BrowserContext, type CDPSession, type Page, expect, test } from "@
 import { Client } from "pg";
 import { createServiceSupabase } from "@vc1023/passkey-2fa";
 import { applySubscriptionMerchantsForUser } from "@wealth/db/subscriptions";
+import { COPY } from "../app/lib/copy";
 
 // WLT-24-1 — Subscriptions, REAL-PATH. Drives the actual ledger mark flow and
 // the live subscriptions surface under authenticated sessions so the read path is
@@ -48,18 +49,18 @@ async function addPasskeyAuthenticator(page: Page, context: BrowserContext): Pro
 async function signUpWithPasskey(page: Page, context: BrowserContext, email: string, password: string): Promise<void> {
   await addPasskeyAuthenticator(page, context);
   await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByLabel(COPY.signup.emailLabel).fill(email);
+  await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+  await page.getByRole("button", { name: COPY.signup.cta }).click();
+  await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+  await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
   await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 }
 
 async function markSubscriptionFromLedger(page: Page, merchant: string, amount: string): Promise<void> {
   await page.getByRole("button", { name: new RegExp(`Change the category of ${merchant} \\(${amount}\\)`, "i") }).click();
-  await page.getByRole("button", { name: "Mark as a subscription" }).click();
-  await expect(page.getByText("Marked as a subscription")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: COPY.subscriptions.markAction }).click();
+  await expect(page.getByText(COPY.subscriptions.markedToast)).toBeVisible({ timeout: 15_000 });
 }
 
 test.describe("subscriptions — mark from ledger + summarize + CDC survival + owner isolation (WLT-24-1)", () => {
@@ -121,10 +122,10 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       ]);
 
       await page.goto("/subscriptions");
-      await expect(page.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$15.49 / month · $185.88 / year")).toBeVisible();
       await expect(page.getByText("StreamFlix")).toBeVisible();
-      await expect(page.getByText("every month")).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.cadenceMonthly)).toBeVisible();
       await expect(page.getByText("Fresh Foods")).toHaveCount(0);
 
       const revisedTxn = await db.query(
@@ -150,7 +151,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await page.goto("/subscriptions");
       await expect(page.getByText("$15.49 / month · $185.88 / year")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("StreamFlix")).toBeVisible();
-      await expect(page.getByText("every month")).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.cadenceMonthly)).toBeVisible();
 
       await page.goto("/transactions");
       await expect(page.getByText("StreamFlix.com")).toBeVisible({ timeout: 15_000 });
@@ -181,7 +182,7 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
 
       await page.goto("/subscriptions");
       await expect(page.getByText("$15.99 / month · $191.88 / year")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("every month")).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.cadenceMonthly)).toBeVisible();
 
       await page.goto("/transactions");
       await expect(page.getByText("STREAMFLIX.COM #123")).toBeVisible({ timeout: 15_000 });
@@ -214,9 +215,9 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await otherPage.goto("/subscriptions");
-      await expect(otherPage.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText("Other Service")).toBeVisible();
-      await expect(otherPage.getByText("cadence pending")).toBeVisible();
+      await expect(otherPage.getByText(COPY.subscriptions.cadencePending)).toBeVisible();
       await expect(otherPage.getByText("StreamFlix")).toHaveCount(0);
       await expect(otherPage.getByText("$15.49 / month · $185.88 / year")).toHaveCount(0);
     } finally {
@@ -284,15 +285,15 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       expect(flagCount.rows).toEqual([{ n: MANY_CHARGES }]);
 
       await page.goto("/subscriptions");
-      await expect(page.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("MegaStream")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$19.99 / month · $239.88 / year")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("No subscriptions marked yet")).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.emptyTitle)).toHaveCount(0);
 
       await page.reload();
       await expect(page.getByText("MegaStream")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$19.99 / month · $239.88 / year")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("No subscriptions marked yet")).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.emptyTitle)).toHaveCount(0);
     } finally {
       await db.end();
     }
@@ -344,12 +345,12 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await page.goto("/subscriptions");
-      await expect(page.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("DetectFlix")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("TuneBox")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("WildCard Cafe")).toHaveCount(0);
-      await expect(page.getByText("We found 2 recurring charges — review them below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(2);
+      await expect(page.getByText(COPY.subscriptions.nudgeMany.replace("{count}", "2"))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(2);
 
       const initialFlags = await db.query(
         `select source, count(*)::int as n
@@ -364,12 +365,12 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       ]);
 
       const detectflixRow = page.locator("tr", { hasText: "DetectFlix" });
-      await detectflixRow.getByRole("button", { name: "Remove from subscriptions" }).click();
-      await expect(page.getByText("Removed from subscriptions")).toBeVisible({ timeout: 15_000 });
+      await detectflixRow.getByRole("button", { name: COPY.subscriptions.unmarkAction }).click();
+      await expect(page.getByText(COPY.subscriptions.unmarkedToast)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("DetectFlix")).toHaveCount(0);
       await expect(page.getByText("TuneBox")).toBeVisible();
-      await expect(page.getByText("We found 1 recurring charge — review it below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(1);
+      await expect(page.getByText(COPY.subscriptions.nudgeOne)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(1);
 
       const dismissedDetectflix = await db.query(
         `select count(*)::int as active,
@@ -383,18 +384,18 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await page.reload();
       await expect(page.getByText("DetectFlix")).toHaveCount(0);
       await expect(page.getByText("TuneBox")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("We found 1 recurring charge — review it below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(1);
+      await expect(page.getByText(COPY.subscriptions.nudgeOne)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(1);
 
       await page.goto("/transactions");
       await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
       const tuneBoxPicker = page.getByRole("button", { name: /Change the category of TuneBox \(\$10\.99\)/i }).first();
       await tuneBoxPicker.click();
-      await page.getByRole("button", { name: "Remove from subscriptions" }).click();
-      await expect(page.getByText("Removed from subscriptions")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.subscriptions.unmarkAction }).click();
+      await expect(page.getByText(COPY.subscriptions.unmarkedToast)).toBeVisible({ timeout: 15_000 });
       await tuneBoxPicker.click();
-      await page.getByRole("button", { name: "Mark as a subscription" }).click();
-      await expect(page.getByText("Marked as a subscription")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.subscriptions.markAction }).click();
+      await expect(page.getByText(COPY.subscriptions.markedToast)).toBeVisible({ timeout: 15_000 });
 
       const tuneBoxSources = await db.query(
         `select distinct source, count(*)::int as n
@@ -410,13 +411,13 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await expect(page.getByText("TuneBox")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("DetectFlix")).toHaveCount(0);
       await expect(page.getByText("WildCard Cafe")).toHaveCount(0);
-      await expect(page.getByText("detected")).toHaveCount(0);
-      await expect(page.getByText("We found 1 recurring charge — review it below.")).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.nudgeOne)).toHaveCount(0);
 
       await page.reload();
       await expect(page.getByText("TuneBox")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("DetectFlix")).toHaveCount(0);
-      await expect(page.getByText("detected")).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(0);
 
       otherContext = await browser.newContext();
       const otherPage = await otherContext.newPage();
@@ -443,10 +444,10 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await otherPage.goto("/subscriptions");
-      await expect(otherPage.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText("OtherPod")).toBeVisible({ timeout: 15_000 });
-      await expect(otherPage.getByText("We found 1 recurring charge — review it below.")).toBeVisible();
-      await expect(otherPage.getByText("detected")).toHaveCount(1);
+      await expect(otherPage.getByText(COPY.subscriptions.nudgeOne)).toBeVisible();
+      await expect(otherPage.getByText(COPY.subscriptions.detectedTag)).toHaveCount(1);
       await expect(otherPage.getByText("TuneBox")).toHaveCount(0);
       await expect(otherPage.getByText("DetectFlix")).toHaveCount(0);
       await expect(otherPage.getByText("WildCard Cafe")).toHaveCount(0);
@@ -498,13 +499,13 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await page.goto("/subscriptions");
-      await expect(page.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("ClusterPlay")).toHaveCount(2);
       await expect(page.getByText("$58.99 / month · $707.88 / year")).toBeVisible();
       await expect(page.getByText("$13.99")).toBeVisible();
       await expect(page.getByText("$45.00")).toBeVisible();
-      await expect(page.getByText("We found 2 recurring charges — review them below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(2);
+      await expect(page.getByText(COPY.subscriptions.nudgeMany.replace("{count}", "2"))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(2);
 
       const initialRows = await db.query(
         `select source, count(*)::int as n
@@ -519,14 +520,14 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       const lowPriceRow = page.getByRole("row", {
         name: /ClusterPlay, \$13\.99, billed every month, detected automatically/i,
       });
-      await lowPriceRow.getByRole("button", { name: "Remove from subscriptions" }).click();
-      await expect(page.getByText("Removed from subscriptions")).toBeVisible({ timeout: 15_000 });
+      await lowPriceRow.getByRole("button", { name: COPY.subscriptions.unmarkAction }).click();
+      await expect(page.getByText(COPY.subscriptions.unmarkedToast)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("ClusterPlay")).toHaveCount(1);
       await expect(page.getByText("$45.00 / month · $540.00 / year")).toBeVisible();
       await expect(page.getByText("$13.99")).toHaveCount(0);
       await expect(page.getByText("$45.00")).toBeVisible();
-      await expect(page.getByText("We found 1 recurring charge — review it below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(1);
+      await expect(page.getByText(COPY.subscriptions.nudgeOne)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(1);
 
       const dismissedLowSeries = await db.query(
         `select
@@ -550,8 +551,8 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await expect(page.getByText("ClusterPlay")).toHaveCount(1);
       await expect(page.getByText("$45.00 / month · $540.00 / year")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$13.99")).toHaveCount(0);
-      await expect(page.getByText("We found 1 recurring charge — review it below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(1);
+      await expect(page.getByText(COPY.subscriptions.nudgeOne)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(1);
 
       const postReloadLowSeries = await db.query(
         `select
@@ -567,8 +568,8 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible({ timeout: 15_000 });
       const clusterPlayPicker = page.getByRole("button", { name: /Change the category of ClusterPlay \(\$13\.99\)/i }).first();
       await clusterPlayPicker.click();
-      await page.getByRole("button", { name: "Mark as a subscription" }).click();
-      await expect(page.getByText("Marked as a subscription")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: COPY.subscriptions.markAction }).click();
+      await expect(page.getByText(COPY.subscriptions.markedToast)).toBeVisible({ timeout: 15_000 });
 
       const userOwnedMerchant = await db.query(
         `select source, count(*)::int as n
@@ -588,9 +589,9 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       await expect(page.getByText("$58.99 / month · $707.88 / year")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("$13.99")).toBeVisible();
       await expect(page.getByText("$45.00")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(0);
-      await expect(page.getByText("We found 1 recurring charge — review it below.")).toHaveCount(0);
-      await expect(page.getByText("We found 2 recurring charges — review them below.")).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.nudgeOne)).toHaveCount(0);
+      await expect(page.getByText(COPY.subscriptions.nudgeMany.replace("{count}", "2"))).toHaveCount(0);
 
       otherContext = await browser.newContext();
       const otherPage = await otherContext.newPage();
@@ -621,13 +622,13 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await otherPage.goto("/subscriptions");
-      await expect(otherPage.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(otherPage.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
       await expect(otherPage.getByText("ClusterPlay")).toHaveCount(2);
       await expect(otherPage.getByText("$58.99 / month · $707.88 / year")).toBeVisible();
       await expect(otherPage.getByText("$13.99")).toBeVisible();
       await expect(otherPage.getByText("$45.00")).toBeVisible();
-      await expect(otherPage.getByText("We found 2 recurring charges — review them below.")).toBeVisible();
-      await expect(otherPage.getByText("detected")).toHaveCount(2);
+      await expect(otherPage.getByText(COPY.subscriptions.nudgeMany.replace("{count}", "2"))).toBeVisible();
+      await expect(otherPage.getByText(COPY.subscriptions.detectedTag)).toHaveCount(2);
     } finally {
       await otherContext?.close();
       await db.end();
@@ -678,21 +679,21 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
       );
 
       await page.goto("/subscriptions");
-      await expect(page.getByRole("heading", { name: "Subscriptions" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: COPY.subscriptions.title })).toBeVisible({ timeout: 15_000 });
 
       await expect(page.getByText("$16.66 / month · $199.92 / year")).toBeVisible();
       await expect(page.getByText("QuarterBox")).toBeVisible();
-      await expect(page.getByText("every 3 months")).toBeVisible();
-      await expect(page.getByText("Last charged " + longDate(quarterly3))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.cadenceQuarterly)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.lastCharged.replace("{date}", longDate(quarterly3)))).toBeVisible();
       await expect(page.getByText("$16.66")).toBeVisible();
 
       await expect(page.getByText("OldNews Plus")).toBeVisible();
-      await expect(page.getByText("every month")).toBeVisible();
-      await expect(page.getByText("Last charged " + longDate(stale3))).toBeVisible();
-      await expect(page.getByText("May have ended")).toBeVisible();
-      await expect(page.getByText(`Not charged since ${longDate(stale3)} — may have ended.`)).toBeVisible();
-      await expect(page.getByText("We found 2 recurring charges — review them below.")).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(2);
+      await expect(page.getByText(COPY.subscriptions.cadenceMonthly)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.lastCharged.replace("{date}", longDate(stale3)))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.inactiveTag)).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.inactiveNote.replace("{date}", longDate(stale3)))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.nudgeMany.replace("{count}", "2"))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(2);
 
       const autoFlags = await db.query(
         `select source, count(*)::int as n
@@ -711,9 +712,9 @@ test.describe("subscriptions — mark from ledger + summarize + CDC survival + o
 
       await page.reload();
       await expect(page.getByText("$16.66 / month · $199.92 / year")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Last charged " + longDate(quarterly3))).toBeVisible();
-      await expect(page.getByText(`Not charged since ${longDate(stale3)} — may have ended.`)).toBeVisible();
-      await expect(page.getByText("detected")).toHaveCount(2);
+      await expect(page.getByText(COPY.subscriptions.lastCharged.replace("{date}", longDate(quarterly3)))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.inactiveNote.replace("{date}", longDate(stale3)))).toBeVisible();
+      await expect(page.getByText(COPY.subscriptions.detectedTag)).toHaveCount(2);
     } finally {
       await db.end();
     }

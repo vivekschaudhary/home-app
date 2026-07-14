@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { COPY } from "../app/lib/copy";
 
 // Guard + smoke specs — run anywhere (no real Supabase needed); placeholder env
 // is enough because these exercise routing, server-side redirects, and the
@@ -37,14 +38,14 @@ test("the old /settings/accounts URL redirects to /accounts (deep-link preserved
 
 test("/sign-up renders the create-account step (AC1)", async ({ page }) => {
   await page.goto("/sign-up");
-  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("heading", { name: COPY.signup.title })).toBeVisible();
+  await expect(page.getByLabel(COPY.signup.emailLabel)).toBeVisible();
 });
 
 test("/unsupported shows the honest block, no fake continue (AC3)", async ({ page }) => {
   await page.goto("/unsupported");
   await expect(
-    page.getByRole("heading", { name: "This browser doesn't support passkeys" }),
+    page.getByRole("heading", { name: COPY.mfaUnsupported.title }),
   ).toBeVisible();
   await expect(page.getByText("continue anyway", { exact: false })).toHaveCount(0);
 });

@@ -1,5 +1,6 @@
 import { type CDPSession, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { COPY } from "../app/lib/copy";
 
 // WLT-9/#36 regression — the REAL session→RLS→render path for the accounts list.
 // The prior suite seeded CONNECTIONLESS financial_accounts and asserted the
@@ -35,11 +36,11 @@ test.describe("accounts list renders connected accounts (#36 regression)", () =>
 
     // Sign up + passkey → real AAL2 session.
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     // Seed a REAL connection + its accounts for this user (the shape prod has:
@@ -66,15 +67,15 @@ test.describe("accounts list renders connected accounts (#36 regression)", () =>
       // The real read path: authenticated RSC → connectionsList → AccountsClient.
       await page.goto("/accounts");
       // It must RENDER the connection + accounts, NOT the empty state (#36).
-      await expect(page.getByText("No accounts connected yet")).toHaveCount(0);
+      await expect(page.getByText(COPY.accounts.emptyTitle)).toHaveCount(0);
       await expect(page.getByText("Test Credit Union").first()).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Everyday Checking")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Add another account" })).toBeVisible();
+      await expect(page.getByRole("button", { name: COPY.accounts.addAnother })).toBeVisible();
 
       // And it survives a navigate-away-and-back (the exact prod repro for #36).
       await page.goto("/dashboard");
       await page.goto("/accounts");
-      await expect(page.getByText("No accounts connected yet")).toHaveCount(0);
+      await expect(page.getByText(COPY.accounts.emptyTitle)).toHaveCount(0);
       await expect(page.getByText("Test Credit Union").first()).toBeVisible({ timeout: 15_000 });
     } finally {
       await db.end();
@@ -109,11 +110,11 @@ test.describe("accounts list — available balance display (fix regression)", ()
     const password = "correct horse battery staple";
 
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     const db = new Client({ connectionString: DB_URL });
@@ -191,11 +192,11 @@ test.describe("accounts list — available balance display (fix regression)", ()
     const password = "correct horse battery staple";
 
     await page.goto("/sign-up");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Secure your account with a passkey" })).toBeVisible();
-    await page.getByRole("button", { name: "Create passkey" }).click();
+    await page.getByLabel(COPY.signup.emailLabel).fill(email);
+    await page.getByLabel(COPY.signup.passwordLabel).fill(password);
+    await page.getByRole("button", { name: COPY.signup.cta }).click();
+    await expect(page.getByRole("heading", { name: COPY.mfaEnroll.title })).toBeVisible();
+    await page.getByRole("button", { name: COPY.mfaEnroll.cta }).click();
     await expect(page).toHaveURL(/\/onboarding\/intent/, { timeout: 15_000 });
 
     const db = new Client({ connectionString: DB_URL });
