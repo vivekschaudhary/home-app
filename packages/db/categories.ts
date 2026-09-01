@@ -1,5 +1,5 @@
 import { createServiceSupabase } from "@vc1023/passkey-2fa";
-import { PROTECTED_TRANSFERS_CATEGORY, matchRuleAssignments, transfersToAutoAssign } from "@wealth/core";
+import { PROTECTED_TRANSFERS_CATEGORY, canonicalCategoryKey, matchRuleAssignments, transfersToAutoAssign } from "@wealth/core";
 import { readAllPaged } from "./paged";
 
 // WLT-22-2 — the ONE shared read of a user's saved category assignments, used by
@@ -60,6 +60,38 @@ export async function readCategoryAssignments(
  * name absent here (an unseeded user is identical to today). `categories` is
  * bounded per user (a handful), so a single read — no pagination needed.
  */
+/**
+ * FIX-2026-09-01 — `canonicalCategoryKey(name) → the user's display name`, the
+ * fold that stops one real category from splitting into two budget buckets when
+ * the provider and a CSV spell it differently (`GENERAL_MERCHANDISE` vs
+ * `General merchandise`). The shared read, like `readCategoryAssignments` — every
+ * grouping reader passes it to `resolveCategory` so no surface disagrees.
+ *
+ * Migration 0025 makes `(user_id, category_canonical_key(name))` unique, so at
+ * most one row per key; the `sort` is belt-and-braces for a pre-migration read
+ * (deterministic winner rather than row order). `categories` is bounded per user
+ * (a handful) — one read, no pagination.
+ */
+export async function readCanonicalCategoryNames(
+  client: SupabaseClientT,
+  userId: string,
+): Promise<Map<string, string>> {
+  const { data } = await client.from("categories").select("name, source").eq("user_id", userId);
+  const rows = (data ?? []) as { name: string; source: string }[];
+  const out = new Map<string, string>();
+  // Same survivor rule as the migration: the user's own spelling ('custom') wins
+  // over a seeded provider string, then alphabetical for determinism.
+  const ranked = [...rows].sort((a, b) => {
+    const rank = (s: string) => (s === "custom" ? 0 : s === "system" ? 1 : 2);
+    return rank(a.source) - rank(b.source) || a.name.localeCompare(b.name);
+  });
+  for (const r of ranked) {
+    const key = canonicalCategoryKey(r.name);
+    if (key && !out.has(key)) out.set(key, r.name);
+  }
+  return out;
+}
+
 export async function readCategorySpendingFlags(client: SupabaseClientT, userId: string): Promise<Map<string, boolean>> {
   const { data } = await client.from("categories").select("name, counts_as_spending").eq("user_id", userId);
   const out = new Map<string, boolean>();

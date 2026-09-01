@@ -8,8 +8,8 @@
 // automatic via .github/workflows/inngest-sync.yml on each production deploy.
 
 import { createServiceSupabase } from "@vc1023/passkey-2fa";
-import { type AnomalyAccount, type AnomalyTxn, detectAnomalies, effectiveCategory } from "@wealth/core";
-import { readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
+import { type AnomalyAccount, type AnomalyTxn, canonicalDisplayName, detectAnomalies, effectiveCategory } from "@wealth/core";
+import { readCanonicalCategoryNames, readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
 import { inngest } from "../client";
 
 function todayUtc(): string {
@@ -50,7 +50,7 @@ export const anomalyScanDaily = inngest.createFunction(
       const since = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10); // ~quarter of history for a baseline
       let nInserted = 0;
       for (const userId of userIds) {
-        const [{ data: txRows }, { data: acctRows }, assignments, spendingFlags] = await Promise.all([
+        const [{ data: txRows }, { data: acctRows }, assignments, spendingFlags, canonicalNames] = await Promise.all([
           svc
             .from("transactions")
             .select("id, account_id, dedup_key, direction, category, merchant, amount, occurred_on, currency")
@@ -67,6 +67,9 @@ export const anomalyScanDaily = inngest.createFunction(
           // WLT-22-5: the spending flags, so transfers/payments are dropped before
           // detection (we never want a "large charge" anomaly on a card payment).
           readCategorySpendingFlags(svc, userId),
+          // FIX-2026-09-01: fold duplicate category spellings, so detection groups the
+          // same way budget/recap/ledger do.
+          readCanonicalCategoryNames(svc, userId),
         ]);
         const countsAsSpending = (name: string | null) => spendingFlags.get(name ?? "") ?? true;
 
@@ -78,7 +81,7 @@ export const anomalyScanDaily = inngest.createFunction(
               accountId: row.account_id,
               dedupKey: row.dedup_key, // WLT-26-2: needed to key new_merchant candidates
               direction: row.direction,
-              category: effectiveCategory(row.category, assignments.get(row.dedup_key)),
+              category: canonicalDisplayName(effectiveCategory(row.category, assignments.get(row.dedup_key)), canonicalNames),
               merchant: row.merchant ?? null, // WLT-26-2: resolved at read time in the panel (never stored in summary)
               amount: Number(row.amount),
               occurredOn: row.occurred_on,

@@ -33,4 +33,34 @@ describe("categoriesToSeed", () => {
     expect(names).not.toContain("TRANSFER_OUT");
     expect(names).not.toContain("INCOME");
   });
+
+  // FIX-2026-09-01 — the duplicate-category bug. lower(name) treated these as
+  // different, so BOTH were seeded and the picker showed one category twice.
+  describe("canonical de-duplication", () => {
+    it("skips a provider spelling of a category the user already has", () => {
+      // The user's CSV created "General merchandise"; Plaid then sends
+      // GENERAL_MERCHANDISE. They humanize identically — seed neither twice.
+      const rows = categoriesToSeed(["GENERAL_MERCHANDISE"], ["General merchandise"]);
+      expect(rows).toEqual([]);
+    });
+
+    it("skips a CSV spelling of a seeded provider category", () => {
+      const rows = categoriesToSeed(["General merchandise"], ["GENERAL_MERCHANDISE"]);
+      expect(rows).toEqual([]);
+    });
+
+    it("de-duplicates variants WITHIN one batch (keeps the first seen)", () => {
+      const rows = categoriesToSeed(["GENERAL_MERCHANDISE", "General merchandise", "general merchandise"], []);
+      expect(rows.map((r) => r.name)).toEqual(["GENERAL_MERCHANDISE"]);
+    });
+
+    it("still seeds genuinely different categories", () => {
+      const rows = categoriesToSeed(["Car insurance", "Car repair"], []);
+      expect(rows.map((r) => r.name).sort()).toEqual(["Car insurance", "Car repair"]);
+    });
+
+    it("drops a name that canonicalizes to empty (separators only)", () => {
+      expect(categoriesToSeed(["___", "   "], [])).toEqual([]);
+    });
+  });
 });

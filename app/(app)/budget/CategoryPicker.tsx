@@ -67,9 +67,19 @@ export function CategoryPicker({
   const [kind, setKind] = useState<"essential" | "discretionary">("discretionary");
   const [createErr, setCreateErr] = useState<string | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
+  // FIX-2026-09-01 — the list grew to dozens of entries (one seeded row per
+  // distinct provider/CSV category string), rendered flat in an unbounded menu.
+  const [filter, setFilter] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const kindName = useId();
+
+  // Filter on the HUMANIZED label — it's what the user reads, so typing "car"
+  // must match the row whose stored name is `CAR_INSURANCE`.
+  const q = filter.trim().toLowerCase();
+  const visibleCategories = q
+    ? categories.filter((c) => humanizeCategory(c.name).toLowerCase().includes(q))
+    : categories;
 
   // The create-form is a floating popover (anchored below the trigger) so it never
   // pushes/overlaps the transaction rows. Close it on Escape or an outside click.
@@ -97,6 +107,7 @@ export function CategoryPicker({
 
   async function pick(categoryId: string) {
     const applyToMerchant = canRemember && remember;
+    setFilter(""); // don't carry a stale filter into the next open
     setSaving(true);
     setError(null);
     setSuccess(null);
@@ -151,6 +162,7 @@ export function CategoryPicker({
         <MenuButton
           ref={triggerRef}
           disabled={saving}
+          onClick={() => setFilter("")} // every open starts from the full list
           aria-busy={saving || undefined}
           aria-label={fill(RA.openPicker, { merchant: merchantLabel, amount, category: humanizeCategory(current || null) })}
           className="rounded-md border border-gray-200 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-60"
@@ -174,21 +186,48 @@ export function CategoryPicker({
               </label>
             </div>
           ) : null}
-          {categories.map((c) => (
-            <MenuItem key={c.id}>
-              <button
-                type="button"
-                onClick={() => pick(c.id)}
-                className="block w-full px-3 py-1.5 text-left text-sm text-gray-900 data-[focus]:bg-gray-100"
-              >
-                {!c.countsAsSpending
-                  ? R.excludeOption // WLT-22-5 — the explicit "exclude from spending" target
-                  : c.name === current
-                    ? fill(RA.categoryOptionCurrent, { category: humanizeCategory(c.name) })
-                    : humanizeCategory(c.name)}
-              </button>
-            </MenuItem>
-          ))}
+          {/* Type-to-filter. NOT a MenuItem — Headless UI would treat it as a
+              navigable option and steal the keystrokes. stopPropagation on the
+              arrow/Enter keys keeps the menu's own roving focus working while the
+              input holds the caret. */}
+          <div className="border-b border-gray-100 px-2 py-1.5">
+            <input
+              type="text"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter" && e.key !== "Escape") {
+                  e.stopPropagation();
+                }
+              }}
+              placeholder={R.filterPlaceholder}
+              aria-label={RA.filterCategories}
+              className="w-full rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-900 placeholder:text-gray-400"
+            />
+          </div>
+          {/* The scroll container. Bounded height so a long list can't run off the
+              viewport; the create/extra actions stay OUTSIDE it and remain reachable. */}
+          <div className="max-h-64 overflow-y-auto">
+            {visibleCategories.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-gray-500">{R.filterNoMatch}</p>
+            ) : (
+              visibleCategories.map((c) => (
+                <MenuItem key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick(c.id)}
+                    className="block w-full px-3 py-1.5 text-left text-sm text-gray-900 data-[focus]:bg-gray-100"
+                  >
+                    {!c.countsAsSpending
+                      ? R.excludeOption // WLT-22-5 — the explicit "exclude from spending" target
+                      : c.name === current
+                        ? fill(RA.categoryOptionCurrent, { category: humanizeCategory(c.name) })
+                        : humanizeCategory(c.name)}
+                  </button>
+                </MenuItem>
+              ))
+            )}
+          </div>
           <MenuItem>
             <button
               type="button"

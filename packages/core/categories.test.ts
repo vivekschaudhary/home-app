@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { effectiveCategory, matchRuleAssignments, normalizeMerchant, resolveCategory, transfersToAutoAssign } from "./categories";
+import {
+  canonicalCategoryKey,
+  effectiveCategory,
+  matchRuleAssignments,
+  normalizeMerchant,
+  resolveCategory,
+  transfersToAutoAssign,
+} from "./categories";
+import { humanizeCategory } from "./recap";
 
 describe("effectiveCategory (WLT-22-2 — saved ?? Plaid)", () => {
   it("the SAVED category wins over Plaid's", () => {
@@ -32,6 +40,89 @@ describe("resolveCategory (against an assignment map)", () => {
     expect(resolveCategory({ dedupKey: "plaid:acct:txn-2", category: "FOOD_AND_DRINK" }, assignments)).toBe(
       "FOOD_AND_DRINK",
     );
+  });
+
+  // FIX-2026-09-01 — the canonical fold. Without it an unassigned
+  // `GENERAL_MERCHANDISE` row and an unassigned `General merchandise` row group
+  // into two budget buckets that RENDER with the same label.
+  describe("with a canonical name map", () => {
+    const canonical = new Map<string, string>([["general merchandise", "General merchandise"]]);
+
+    it("folds a provider spelling onto the user's display name", () => {
+      expect(
+        resolveCategory({ dedupKey: "plaid:acct:txn-3", category: "GENERAL_MERCHANDISE" }, assignments, canonical),
+      ).toBe("General merchandise");
+    });
+
+    it("folds a CSV spelling onto the SAME name (the two now agree)", () => {
+      expect(
+        resolveCategory({ dedupKey: "csv:acct:hash", category: "general_merchandise" }, assignments, canonical),
+      ).toBe("General merchandise");
+    });
+
+    it("leaves an unknown category as its raw string", () => {
+      expect(resolveCategory({ dedupKey: "plaid:acct:txn-4", category: "TRAVEL" }, assignments, canonical)).toBe(
+        "TRAVEL",
+      );
+    });
+
+    it("folds a SAVED name too, so a merged-away spelling still lands right", () => {
+      const saved = new Map<string, string>([["plaid:acct:txn-5", "GENERAL_MERCHANDISE"]]);
+      expect(resolveCategory({ dedupKey: "plaid:acct:txn-5", category: null }, saved, canonical)).toBe(
+        "General merchandise",
+      );
+    });
+
+    it("null stays null (no map lookup on 'Other')", () => {
+      expect(resolveCategory({ dedupKey: "plaid:acct:txn-6", category: null }, assignments, canonical)).toBeNull();
+    });
+
+    it("omitting the map preserves the old behaviour exactly", () => {
+      expect(resolveCategory({ dedupKey: "plaid:acct:txn-3", category: "GENERAL_MERCHANDISE" }, assignments)).toBe(
+        "GENERAL_MERCHANDISE",
+      );
+    });
+  });
+});
+
+describe("canonicalCategoryKey (FIX-2026-09-01 — the duplicate-category identity)", () => {
+  it("collapses the underscore/space/case variants the display function already merged", () => {
+    // The exact bug: these three RENDER identically via humanizeCategory but were
+    // three separate rows, because the DB index keys on lower(name).
+    for (const variant of ["GENERAL_MERCHANDISE", "General merchandise", "general_merchandise", "General Merchandise"]) {
+      expect(canonicalCategoryKey(variant)).toBe("general merchandise");
+    }
+  });
+
+  it("agrees with humanizeCategory — same canonical key ⇔ same rendered label", () => {
+    const variants = ["CAR_INSURANCE", "Car insurance", "car   insurance"];
+    const labels = new Set(variants.map(humanizeCategory));
+    const keys = new Set(variants.map(canonicalCategoryKey));
+    expect(labels.size).toBe(1);
+    expect(keys.size).toBe(1);
+  });
+
+  it("keeps genuinely different categories distinct", () => {
+    expect(canonicalCategoryKey("Rent")).not.toBe(canonicalCategoryKey("Rent & Utilities"));
+    expect(canonicalCategoryKey("FOOD_AND_DRINK")).not.toBe(canonicalCategoryKey("FOOD"));
+  });
+
+  it("is idempotent — re-applying to a stored key is a no-op", () => {
+    for (const raw of ["GENERAL_MERCHANDISE", "  Car   insurance  ", "Rent"]) {
+      const once = canonicalCategoryKey(raw);
+      expect(canonicalCategoryKey(once)).toBe(once);
+    }
+  });
+
+  it("trims surrounding + repeated separators", () => {
+    expect(canonicalCategoryKey("  Car  _ insurance  ")).toBe("car insurance");
+  });
+
+  it("null/undefined/blank → empty string", () => {
+    expect(canonicalCategoryKey(null)).toBe("");
+    expect(canonicalCategoryKey(undefined)).toBe("");
+    expect(canonicalCategoryKey("   ")).toBe("");
+    expect(canonicalCategoryKey("___")).toBe("");
   });
 });
 

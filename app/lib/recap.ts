@@ -18,12 +18,13 @@ import {
   computeNetWorthMovement,
   computeSpendingComparison,
   computeTargetProgress,
+  canonicalDisplayName,
   effectiveCategory,
   personalizeNetWorth,
   selectPromptedAction,
 } from "@wealth/core";
 import { emitAudit, emitFunnel } from "@wealth/db/emit";
-import { readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
+import { readCanonicalCategoryNames, readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
 import { readAccountBalances } from "./aggregation-read";
 
 /** The top open/surfaced anomaly to show (WLT-18). amount/category/date only — no PII. */
@@ -181,7 +182,7 @@ async function readRecentSpending(userId: string, activeCurrency = "USD"): Promi
   // WLT-22-2: resolve through the ONE shared helper (saved ?? Plaid) so "where
   // your money went" groups by the user's category, consistent with budget +
   // anomaly — a recategorization shifts every surface together (the guardrail).
-  const [{ data }, assignments, spendingFlags] = await Promise.all([
+  const [{ data }, assignments, spendingFlags, canonicalNames] = await Promise.all([
     supabase
       .from("transactions")
       .select("dedup_key, direction, category, amount, occurred_on, currency")
@@ -190,6 +191,7 @@ async function readRecentSpending(userId: string, activeCurrency = "USD"): Promi
       .gte("occurred_on", since),
     readCategoryAssignments(supabase, userId),
     readCategorySpendingFlags(supabase, userId),
+    readCanonicalCategoryNames(supabase, userId), // FIX-2026-09-01 — fold duplicate spellings
   ]);
   // WLT-22-5: drop transfers/payments before the comparison — recap has no
   // "show excluded" surface, so the exclusion is a reader-level filter (the same
@@ -207,7 +209,7 @@ async function readRecentSpending(userId: string, activeCurrency = "USD"): Promi
       };
       return {
         direction: row.direction,
-        category: effectiveCategory(row.category, assignments.get(row.dedup_key)),
+        category: canonicalDisplayName(effectiveCategory(row.category, assignments.get(row.dedup_key)), canonicalNames),
         amount: Number(row.amount), // numeric → string via PostgREST; normalize
         occurredOn: row.occurred_on,
         currency: row.currency,

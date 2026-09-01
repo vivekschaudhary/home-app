@@ -16,6 +16,48 @@ export function effectiveCategory(
   return savedName ?? plaidCategory ?? null;
 }
 
+/**
+ * FIX-2026-09-01 — the canonical IDENTITY of a category name: case- and
+ * separator-insensitive. `humanizeCategory` (display) already collapses `_`/space
+ * and case, so `GENERAL_MERCHANDISE` (Plaid) and `General merchandise` (a CSV
+ * Category column) RENDER identically while being two distinct rows — the
+ * `(user_id, lower(name))` index doesn't catch them because `general_merchandise`
+ * ≠ `general merchandise`. This is the key that DOES catch them: the seed, the
+ * create-category guard, the resolver, and the SQL `category_canonical_key()`
+ * behind the unique index all key off it, so the four can never drift.
+ *
+ * **Idempotent** — re-applying to an already-canonical key is a no-op (same
+ * contract as `normalizeMerchant`), so stored values can be re-canonicalized on
+ * the fly without a data migration.
+ *
+ * NOTE: mirrored in SQL as `category_canonical_key(text)` (migration 0025). Change
+ * one ⇒ change the other, or the unique index and the app disagree.
+ */
+export function canonicalCategoryKey(raw: string | null | undefined): string {
+  return (raw ?? "")
+    .toLowerCase()
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * FIX-2026-09-01 — fold an already-resolved category string onto the user's ONE
+ * display name for its canonical key. Applied by every grouping reader right
+ * after `effectiveCategory`, so `GENERAL_MERCHANDISE` and `General merchandise`
+ * land in the SAME bucket instead of two that render identically.
+ *
+ * `null`/absent map/unknown key ⇒ the input passes through unchanged, so a reader
+ * that hasn't been wired up yet behaves exactly as before.
+ */
+export function canonicalDisplayName(
+  resolved: string | null,
+  canonicalNames?: ReadonlyMap<string, string>,
+): string | null {
+  if (!resolved || !canonicalNames) return resolved;
+  return canonicalNames.get(canonicalCategoryKey(resolved)) ?? resolved;
+}
+
 /** A transaction carrying its stable identity + Plaid's category, pre-resolution. */
 export interface ResolvableTxn {
   dedupKey: string;
@@ -26,9 +68,23 @@ export interface ResolvableTxn {
  * Resolve a transaction's category against a `dedupKey → saved category name`
  * map (the assignment map a reader fetched once for the user). Returns the
  * effective category string the pure compute should group by.
+ *
+ * FIX-2026-09-01 — `canonicalNames` (optional) maps `canonicalCategoryKey → the
+ * user's display name`, built once per user from their `categories`. Merging the
+ * duplicate category ROWS is not enough on its own: `transactions.category` stays
+ * raw + provider-owned, so an UNASSIGNED `GENERAL_MERCHANDISE` row and an
+ * unassigned `General merchandise` row would still group into two different budget
+ * buckets. Folding the resolved string through this map at the ONE shared resolver
+ * keeps every reader (budget, recap, anomaly, ledger) agreeing — the brief's #1
+ * guardrail. Omitted ⇒ behaviour is exactly as before (additive, no flag day).
  */
-export function resolveCategory(txn: ResolvableTxn, assignments: ReadonlyMap<string, string>): string | null {
-  return effectiveCategory(txn.category, assignments.get(txn.dedupKey));
+export function resolveCategory(
+  txn: ResolvableTxn,
+  assignments: ReadonlyMap<string, string>,
+  canonicalNames?: ReadonlyMap<string, string>,
+): string | null {
+  // Unknown key ⇒ keep the raw string (an unseeded provider category still groups).
+  return canonicalDisplayName(effectiveCategory(txn.category, assignments.get(txn.dedupKey)), canonicalNames);
 }
 
 // WLT-22-3 / INC-2026-06-19 — noise tokens that denote the SAME merchant across

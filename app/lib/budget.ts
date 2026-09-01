@@ -13,11 +13,12 @@ import {
   buildBudgetRows,
   computeMonthlySeries,
   computeTypicalMonthlyTotal,
+  canonicalDisplayName,
   effectiveCategory,
   isEssentialCategory,
   seriesMonthKeys,
 } from "@wealth/core";
-import { readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
+import { readCanonicalCategoryNames, readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
 import { readAllPaged } from "@wealth/db/paged";
 import { readCategoryKinds } from "./categories";
 
@@ -72,7 +73,7 @@ async function readSpendingForBudgets(userId: string, supabase: Supa, activeCurr
   // returned only the first 1000, so every budget total (this month + the 12-month
   // year-spread) silently undercounted. Ordered by dedup_key (stable, unique per
   // user) so the windows tile cleanly.
-  const [rows, assignments] = await Promise.all([
+  const [rows, assignments, canonicalNames] = await Promise.all([
     readAllPaged<{
       dedup_key: string;
       direction: string;
@@ -93,6 +94,7 @@ async function readSpendingForBudgets(userId: string, supabase: Supa, activeCurr
       "budget-spending",
     ),
     readCategoryAssignments(supabase, userId),
+    readCanonicalCategoryNames(supabase, userId), // FIX-2026-09-01 — fold duplicate spellings
   ]);
   return rows.map((r) => {
     const row = r as {
@@ -105,7 +107,7 @@ async function readSpendingForBudgets(userId: string, supabase: Supa, activeCurr
     };
     return {
       direction: row.direction,
-      category: effectiveCategory(row.category, assignments.get(row.dedup_key)),
+      category: canonicalDisplayName(effectiveCategory(row.category, assignments.get(row.dedup_key)), canonicalNames),
       amount: Number(row.amount),
       occurredOn: row.occurred_on,
       currency: row.currency,
@@ -270,8 +272,9 @@ export async function readCategoryTransactions(
   // try/catch preserves AC3 (a failure must NOT masquerade as "no transactions").
   let data: unknown[];
   let assignments: Map<string, string>;
+  let canonicalNames: Map<string, string>;
   try {
-    [data, assignments] = await Promise.all([
+    [data, assignments, canonicalNames] = await Promise.all([
       readAllPaged<unknown>(
         (from, to) =>
           supabase
@@ -289,6 +292,7 @@ export async function readCategoryTransactions(
         "budget-drill",
       ),
       readCategoryAssignments(supabase, userId),
+      readCanonicalCategoryNames(supabase, userId), // FIX-2026-09-01 — fold duplicate spellings
     ]);
   } catch {
     return { ok: false }; // a query/RLS/db failure must NOT masquerade as "no transactions" (AC3)
@@ -303,7 +307,8 @@ export async function readCategoryTransactions(
         amount: number | string;
         category: string | null;
       };
-      const resolved = effectiveCategory(row.category, assignments.get(row.dedup_key)) ?? "";
+      const resolved =
+        canonicalDisplayName(effectiveCategory(row.category, assignments.get(row.dedup_key)), canonicalNames) ?? "";
       return {
         dedupKey: row.dedup_key,
         occurredOn: row.occurred_on,

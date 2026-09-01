@@ -10,8 +10,8 @@
 // keeps the bounded read sub-50ms for typical corpus sizes.
 
 import { createServerSupabase } from "@vc1023/passkey-2fa";
-import { type CategorySpendChart, buildCategorySpendChart, effectiveCategory } from "@wealth/core";
-import { readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
+import { type CategorySpendChart, buildCategorySpendChart, canonicalDisplayName, effectiveCategory } from "@wealth/core";
+import { readCanonicalCategoryNames, readCategoryAssignments, readCategorySpendingFlags } from "@wealth/db/categories";
 import { readAllPaged } from "@wealth/db/paged";
 
 function todayUtc(): string {
@@ -51,7 +51,7 @@ export async function readCategorySpendChart(userId: string, activeCurrency = "U
   const curMonth = asOf.slice(0, 7);
   const since = monthsAgoStart(curMonth, 5); // first day of 5 months ago
 
-  const [rows, assignments, spendingFlags] = await Promise.all([
+  const [rows, assignments, spendingFlags, canonicalNames] = await Promise.all([
     readAllPaged<{
       dedup_key: string;
       direction: string;
@@ -74,11 +74,12 @@ export async function readCategorySpendChart(userId: string, activeCurrency = "U
     ),
     readCategoryAssignments(supabase, userId),
     readCategorySpendingFlags(supabase, userId),
+    readCanonicalCategoryNames(supabase, userId), // FIX-2026-09-01 — fold duplicate spellings
   ]);
 
   const txns = rows.map((r) => ({
     direction: r.direction,
-    category: effectiveCategory(r.category, assignments.get(r.dedup_key)),
+    category: canonicalDisplayName(effectiveCategory(r.category, assignments.get(r.dedup_key)), canonicalNames),
     amount: Number(r.amount),
     occurredOn: r.occurred_on,
     currency: r.currency,

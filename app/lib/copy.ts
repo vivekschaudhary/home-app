@@ -494,6 +494,9 @@ export const COPY = {
     errorNetwork: "You appear to be offline — try again when you're back.",
     errorInvalid: "That didn't go through — give it another try.",
     retry: "Try again",
+    // FIX-2026-09-01 — type-to-filter over a long category list.
+    filterPlaceholder: "Filter categories…",
+    filterNoMatch: "No categories match.",
     newCategory: "+ New category",
     newCategoryNameLabel: "Category name",
     newCategoryNamePlaceholder: "e.g. Rent",
@@ -512,6 +515,7 @@ export const COPY = {
     pickerList: "Choose a category for {merchant}",
     categoryOption: "{category}",
     categoryOptionCurrent: "{category} (current)",
+    filterCategories: "Filter categories by name",
     createForm: "Create a new category",
   },
   // WLT-22-3 — "remember the merchant" (a rule applied to past + future).

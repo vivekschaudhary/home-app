@@ -258,6 +258,41 @@ describe("BudgetClient", () => {
     await waitFor(() => expect(fetchBudgetMock.mock.calls.length).toBeGreaterThanOrEqual(2)); // mount + post-move
   });
 
+  // FIX-2026-09-01 — the category list grew long enough to be unreadable; the
+  // picker gained a type-to-filter over the HUMANIZED labels.
+  it("the picker filters categories by their displayed label", async () => {
+    fetchCategoryTransactionsMock.mockResolvedValue({
+      ok: true,
+      items: [
+        { dedupKey: "dk-1", occurredOn: "2026-06-10", merchant: "Costco", description: "x", amount: 520, category: "FOOD_AND_DRINK" },
+      ],
+      total: 520,
+    });
+    render(<BudgetClient initial={VIEW} userId="u1" />);
+    fireEvent.click(screen.getByRole("button", { name: /Show the transactions in Food And Drink this month/ }));
+    expect(await screen.findByText("Costco")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Change the category of Costco/ }));
+
+    // Scope to the open menu — "Food And Drink" also appears in the budget table.
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Rent")).toBeTruthy();
+    expect(within(menu).getByText(/Food And Drink/)).toBeTruthy();
+    const filter = screen.getByLabelText("Filter categories by name");
+
+    // "rent" matches the humanized label of the stored name "RENT".
+    fireEvent.change(filter, { target: { value: "rent" } });
+    await waitFor(() => expect(within(menu).queryByText(/Food And Drink/)).toBeNull());
+    expect(within(menu).getByText("Rent")).toBeTruthy();
+
+    // A miss shows the empty state rather than a blank menu.
+    fireEvent.change(filter, { target: { value: "zzzz" } });
+    expect(await within(menu).findByText("No categories match.")).toBeTruthy();
+
+    // Clearing restores the full list.
+    fireEvent.change(filter, { target: { value: "" } });
+    expect(await within(menu).findByText(/Food And Drink/)).toBeTruthy();
+  });
+
   it("create a custom category: empty name rejected, then created + assigned (WLT-22-2 AC3)", async () => {
     fetchCategoryTransactionsMock.mockResolvedValue({
       ok: true,

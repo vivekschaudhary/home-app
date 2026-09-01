@@ -8,8 +8,8 @@
 // seam); search + Load-more go through the route handler.
 
 import { createServerSupabase } from "@vc1023/passkey-2fa";
-import { effectiveCategory } from "@wealth/core";
-import { readCategoryAssignments } from "@wealth/db/categories";
+import { canonicalDisplayName, effectiveCategory } from "@wealth/core";
+import { readCanonicalCategoryNames, readCategoryAssignments } from "@wealth/db/categories";
 import { readSubscriptionFlags } from "@wealth/db/subscriptions";
 import { readFollowupStatuses } from "@wealth/db/followups";
 import type { LedgerAccountDTO, TransactionRowDTO } from "./transactions-client";
@@ -164,12 +164,13 @@ export async function readTransactionsPage(
   // WLT-27-5: when a currency is active, scope the account list to that currency so
   // the account-filter dropdown only shows accounts in the active currency context.
   const accountsQuery = supabase.from("financial_accounts").select("id, name").eq("user_id", userId);
-  const [assignments, accountsRes, otherProbe, subscriptionFlags, followupStatuses] = await Promise.all([
+  const [assignments, accountsRes, otherProbe, subscriptionFlags, followupStatuses, canonicalNames] = await Promise.all([
     readCategoryAssignments(supabase, userId),
     currency ? accountsQuery.eq("currency", currency) : accountsQuery,
     supabase.from("transactions").select("dedup_key").eq("user_id", userId).is("category", null).limit(200),
     readSubscriptionFlags(supabase, userId), // WLT-24-1 — the per-row "subscription" indicator
     readFollowupStatuses(supabase, userId), // WLT-25-1/2 — per-row follow-up state (open/done)
+    readCanonicalCategoryNames(supabase, userId), // FIX-2026-09-01 — fold duplicate spellings
   ]);
   const accountName = new Map<string, string>();
   for (const a of (accountsRes.data ?? []) as { id: string; name: string }[]) accountName.set(a.id, a.name);
@@ -190,7 +191,7 @@ export async function readTransactionsPage(
     description: r.description,
     amount: Number(r.amount),
     direction: r.direction === "credit" ? "credit" : "debit",
-    category: effectiveCategory(r.category, assignments.get(r.dedup_key)) ?? "",
+    category: canonicalDisplayName(effectiveCategory(r.category, assignments.get(r.dedup_key)), canonicalNames) ?? "",
     account: (r.account_id && accountName.get(r.account_id)) || "",
     pending: r.pending === true,
     isSubscription: subscriptionFlags.has(r.dedup_key), // WLT-24-1

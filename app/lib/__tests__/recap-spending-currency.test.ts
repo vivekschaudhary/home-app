@@ -123,6 +123,7 @@ vi.mock("@wealth/db/emit", () => ({
 
 vi.mock("@wealth/db/categories", () => ({
   readCategoryAssignments: async () => new Map(),
+  readCanonicalCategoryNames: async () => new Map(),
   readCategorySpendingFlags: async () => new Map(),
 }));
 

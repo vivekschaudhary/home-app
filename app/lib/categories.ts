@@ -5,9 +5,16 @@
 // in @wealth/db/categories — this file is the WRITE + management side.
 
 import { createServerSupabase } from "@vc1023/passkey-2fa";
-import { FUNNEL_EVENTS, PROTECTED_TRANSFERS_CATEGORY, isEssentialCategory, normalizeMerchant } from "@wealth/core";
+import {
+  FUNNEL_EVENTS,
+  PROTECTED_TRANSFERS_CATEGORY,
+  canonicalCategoryKey,
+  isEssentialCategory,
+  normalizeMerchant,
+} from "@wealth/core";
 import { applyRulesToTransactions, autoAssignTransfers } from "@wealth/db/categories";
 import { emitFunnel } from "@wealth/db/emit";
+import { readAllPaged } from "@wealth/db/paged";
 
 type Supa = Awaited<ReturnType<typeof createServerSupabase>>;
 
@@ -41,10 +48,20 @@ export function categoriesToSeed(
   presentCategories: readonly (string | null)[],
   existingNames: readonly string[],
 ): { user_id?: string; name: string; kind: CategoryKind; source: "seed" }[] {
-  const distinct = [...new Set(presentCategories.filter((c): c is string => !!c))];
-  const have = new Set(existingNames.map((n) => n.toLowerCase()));
+  // FIX-2026-09-01 — dedup on the CANONICAL key, not lower(name). Plaid's
+  // `GENERAL_MERCHANDISE` and a CSV Category column's `General merchandise` have
+  // different lower() values but render identically, so the old check seeded BOTH
+  // and the picker showed one category twice. Also dedups WITHIN this batch.
+  const seen = new Set(existingNames.map(canonicalCategoryKey));
+  const distinct: string[] = [];
+  for (const c of presentCategories) {
+    if (!c) continue;
+    const key = canonicalCategoryKey(c);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    distinct.push(c);
+  }
   return distinct
-    .filter((name) => !have.has(name.toLowerCase()))
     .filter((name) => !NON_SPEND_SEED_SKIP.has(name)) // WLT-22-5 — transfers/income route to the protected bucket, not their own row
     .map((name) => ({ name, kind: isEssentialCategory(name) ? "essential" : "discretionary", source: "seed" }));
 }
@@ -58,11 +75,29 @@ export function categoriesToSeed(
  * re-running inserts nothing new.
  */
 export async function ensureSeededCategories(userId: string, supabase: Supa): Promise<void> {
-  const [{ data: txnCats }, { data: existing }] = await Promise.all([
-    supabase.from("transactions").select("category").eq("user_id", userId).not("category", "is", null),
+  // FIX-2026-09-01 — this read WAS unpaginated, so PostgREST's 1000-row cap
+  // silently truncated it: a provider category appearing only on transactions
+  // beyond the cap never got seeded, so it showed on the ledger but was missing
+  // from the picker (and un-budgetable). Same defect class as FIX-2026-06-20b,
+  // already paged in @wealth/db/categories — this call site was missed.
+  // `order` is required for a stable range walk.
+  const [txnCats, { data: existing }] = await Promise.all([
+    readAllPaged<{ category: string | null }>(
+      (from, to) =>
+        supabase
+          .from("transactions")
+          .select("category")
+          .eq("user_id", userId)
+          .not("category", "is", null)
+          // MUST be a unique/total order per readAllPaged's contract — ordering by
+          // `category` (non-unique) lets rows shift between windows and get skipped.
+          .order("id", { ascending: true })
+          .range(from, to),
+      "seed-categories",
+    ),
     supabase.from("categories").select("name, source").eq("user_id", userId),
   ]);
-  const present = (txnCats ?? []).map((r) => (r as { category: string | null }).category);
+  const present = txnCats.map((r) => r.category);
   const existingRows = (existing ?? []) as { name: string; source: CategorySource }[];
   const existingNames = existingRows.map((r) => r.name);
   const toInsert = categoriesToSeed(present, existingNames).map((row) => ({ ...row, user_id: userId }));
@@ -128,8 +163,12 @@ export async function createCategory(
   if (!trimmed || (kind !== "essential" && kind !== "discretionary")) return { ok: false, error: "invalid" };
   const supabase = await createServerSupabase();
 
+  // FIX-2026-09-01 — clash on the CANONICAL key: "General merchandise" must be
+  // rejected when GENERAL_MERCHANDISE exists, or the user hand-creates the very
+  // duplicate the migration just merged away.
   const { data: existing } = await supabase.from("categories").select("name").eq("user_id", userId);
-  const clash = (existing ?? []).some((r) => (r as { name: string }).name.toLowerCase() === trimmed.toLowerCase());
+  const key = canonicalCategoryKey(trimmed);
+  const clash = (existing ?? []).some((r) => canonicalCategoryKey((r as { name: string }).name) === key);
   if (clash) return { ok: false, error: "duplicate" };
 
   const { data, error } = await supabase

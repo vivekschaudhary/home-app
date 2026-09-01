@@ -50,6 +50,10 @@ categories (
   name text not null, kind text check (kind in ('essential','discretionary')) default 'discretionary',
   source text check (source in ('seed','custom')) default 'custom',
   created_at/updated_at,  unique (user_id, lower(name)),  unique (id, user_id)
+  -- FIX-2026-09-01 (migration 0025): `lower(name)` proved too narrow — it let
+  -- `GENERAL_MERCHANDISE` and `General merchandise` coexist while rendering as
+  -- the same label. ADDITIONALLY unique on (user_id, category_canonical_key(name)),
+  -- which also collapses `_`/space exactly as humanizeCategory does.
 )
 category_rules (
   id uuid pk, user_id uuid not null → auth.users,

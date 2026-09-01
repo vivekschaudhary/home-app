@@ -97,6 +97,7 @@ vi.mock("@vc1023/passkey-2fa", () => ({
 
 vi.mock("@wealth/db/categories", () => ({
   readCategoryAssignments: async () => new Map(),
+  readCanonicalCategoryNames: async () => new Map(),
   readCategorySpendingFlags: async () => new Map(),
 }));
 
